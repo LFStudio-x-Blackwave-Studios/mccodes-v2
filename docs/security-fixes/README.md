@@ -10,13 +10,26 @@ Each area's notes say what was wrong in a sentence and what changed, without exp
 
 Every fix has a regression check in `dev/verify_sec_accounts.py`, `dev/verify_sec_staff.py`, `dev/verify_sec_gameplay.py` or `dev/verify_followups.py`. Each one failed against the code without its fix first; [verification-2026-12-04.md](../verification-2026-12-04.md) has the results.
 
+## Second audit, December 2026
+
+Later in December we had a second private audit done of v2 (ids A1 to A25) and of v2.5 (ids B1 to B20). All of its findings that apply to v2 are fixed here, and the notes give both audits' ids so the two repositories can be compared:
+
+- [audit2-forum.md](audit2-forum.md): forum topic and post actions, nested BBCode, avatar and picture addresses, player reports and the sign-up captcha.
+- [audit2-economy.md](audit2-economy.md): races on money, crystals and items, tokens on player links, fights, gang vice-presidents, the slot machine's odds and the jail and hospital gate.
+- [audit2-staff.md](audit2-staff.md): the crime formula, the administrator guard, staff SQL injection and form escaping, the log-in throttle, Basic Settings and deleted players' staff roles.
+- [audit2-leftovers.md](audit2-leftovers.md): problems the fix groups noticed on the way, such as the cron failure log and absolute links that followed the Host header.
+
+Their checks are in `dev/verify_sec2_forum.py`, `dev/verify_sec2_economy.py`, `dev/verify_sec2_staff.py` and `dev/verify_sec2_leftovers.py`. [verification-audit2-2026-12-04.md](../verification-audit2-2026-12-04.md) has the fail-first results.
+
 ## Upgrading an existing v2 game
 
 1. Back up your database and game folder.
 2. Copy the new game files over yours, keeping your `config.php`.
-3. Run the two files in `upgrade/` once against your game's database, in phpMyAdmin or with `mysql yourdb < upgrade/login_attempts.sql`:
+3. Run the files in `upgrade/` once against your game's database, in phpMyAdmin or with `mysql yourdb < upgrade/login_attempts.sql`:
    - `login_attempts.sql` adds the log-in throttle table and its three settings.
    - `ipn_txn_unique.sql` adds a unique key on the PayPal transaction id. It fails if a table already holds the same transaction id twice; remove the extra row and run it again.
+   - `orphan_staff_roles.sql` (second audit) removes staff role grants left behind by players who were deleted earlier. It is safe to run again.
+   - `site_url.sql` (second audit) adds the site address setting. Then set it in Staff, Basic Settings to the address players use, such as `https://example.com`.
 4. If the game is behind Cloudflare or another reverse proxy, tell it which header holds the visitor's real address. Otherwise the log-in throttle sees every player as the proxy. For Cloudflare:
    ```sql
    UPDATE settings SET conf_value = 'HTTP_CF_CONNECTING_IP' WHERE conf_name = 'client_ip_header';
