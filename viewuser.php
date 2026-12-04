@@ -279,6 +279,7 @@ else
                     . "</textarea>
             	<br />
             	<input type='hidden' name='ID' value='{$_GET['u']}' />
+            	" . request_csrf_html('staffnotes') . "
             	<input type='submit' value='Change' />
             </form>
                ";

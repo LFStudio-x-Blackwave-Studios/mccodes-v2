@@ -784,7 +784,7 @@ function view_cron_fail_logs(database $db): void
 {
     if (!empty($_GET['id']) && isset($_GET['handled'])) {
         $db->query(
-            'UPDATE logs_cron_fails SET handled = 1 WHERE id = ' . $_GET['id'],
+            'UPDATE logs_cron_fails SET handled = 1 WHERE id = ' . (int)$_GET['id'],
         );
     }
     $get_count = $db->query(

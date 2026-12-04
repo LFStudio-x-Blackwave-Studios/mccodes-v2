@@ -33,6 +33,7 @@ function manually_fire_cron(): void
     }
     $_POST['cron'] = array_key_exists('cron', $_POST) && in_array($_POST['cron'], $crons) ? strtolower($_POST['cron']) : null;
     if (array_key_exists('submit', $_POST)) {
+        staff_csrf_stdverify('staff_firecron', 'staff.php?action=fire-cron');
         if (empty($_POST['cron'])) {
             echo 'Invalid cron name given';
             $h->endpage();
@@ -52,6 +53,7 @@ function manually_fire_cron(): void
     <h3>Manually Fire Cron</h3>
     There is no confirmation. Be certain you have selected the correct cron before submitting the form.<br>
     <form action="staff.php?action=fire-cron" method="post">
+        '.request_csrf_html('staff_firecron').'
         <label for="cron">Select Cron</label>
         <select name="cron" id="cron">
             <option value="0" disabled selected>-- SELECT --</option>

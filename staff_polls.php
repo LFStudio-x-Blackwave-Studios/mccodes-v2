@@ -130,6 +130,7 @@ function startpollsub(): void
             (isset($_POST['choice10']))
                     ? $db->escape(strip_tags(stripslashes($_POST['choice10'])))
                     : '';
+    $hidden = (isset($_POST['hidden']) && $_POST['hidden'] === '1') ? 1 : 0;
     if (empty($question) || empty($choice1) || empty($choice2))
     {
         echo 'You must input a question and atleast two answers.<br />
@@ -145,7 +146,7 @@ function startpollsub(): void
                      VALUES('1', '$question', '$choice1', '$choice2',
                      '$choice3', '$choice4', '$choice5', '$choice6',
                      '$choice7', '$choice8', '$choice9' ,'$choice10',
-                     '{$_POST['hidden']}')");
+                     '{$hidden}')");
     echo 'New Poll Started.<br />
     &gt; <a href="staff.php">Go Home</a>';
     $h->endpage();

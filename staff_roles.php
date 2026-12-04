@@ -69,6 +69,10 @@ class StaffRolesManagement
     {
         $_GET['id'] = array_key_exists('id', $_GET) && is_numeric($_GET['id']) ? (int)$_GET['id'] : null;
         if (array_key_exists('submit', $_POST)) {
+            // Every role change needs the token from its form (a forged request could grant admin)
+            if (in_array($_GET['action'] ?? '', ['add', 'edit', 'remove', 'grant', 'revoke'], true)) {
+                staff_csrf_stdverify('staff_roles_' . $_GET['action'], 'staff_roles.php?action=' . $_GET['action']);
+            }
             $response = match ($_GET['action'] ?? '') {
                 'add' => $this->doUpsertRole(),
                 'edit' => $this->doUpsertRole($_GET['id']),
@@ -334,6 +338,7 @@ class StaffRolesManagement
         echo strtr($template, [
             '{{USER-MENU}}' => $this->renderUserMenuOpts(),
             '{{ROLE-MENU}}' => $this->renderRoleMenuOpts(),
+            '</form>' => request_csrf_html('staff_roles_grant') . '</form>',
         ]);
     }
 
@@ -383,6 +388,7 @@ class StaffRolesManagement
         echo strtr($template, [
             '{{USER-MENU}}' => $this->renderRoledUserMenuOpts(),
             '{{ROLE-MENU}}' => $this->renderRoleMenuOpts(),
+            '</form>' => request_csrf_html('staff_roles_revoke') . '</form>',
         ]);
     }
 
@@ -472,6 +478,7 @@ class StaffRolesManagement
             '{{ROLE-PERMISSIONS}}' => $this->upsertRolePermissionsForm($role),
             '{{BTN-ACTION}}' => $role_id ? 'Edit' : 'Add',
             '{{FORM-ACTION}}' => $role_id ? 'staff_roles.php?action=edit&id=' . $role_id : 'staff_roles.php?action=add',
+            '</form>' => request_csrf_html($role_id ? 'staff_roles_edit' : 'staff_roles_add') . '</form>',
         ]);
     }
 
@@ -524,6 +531,7 @@ class StaffRolesManagement
         echo strtr($template, [
             '{{ROLE-NAME}}' => $role['name'],
             '{{FORM-ACTION}}' => 'staff_roles.php?action=remove&id=' . $role['id'],
+            '</form>' => request_csrf_html('staff_roles_remove') . '</form>',
         ]);
     }
 

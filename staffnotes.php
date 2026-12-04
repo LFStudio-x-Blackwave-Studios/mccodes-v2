@@ -16,6 +16,13 @@ if (!check_access('manage_users')) {
     exit;
 }
 
+if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+        || !verify_csrf_code('staffnotes', stripslashes($_POST['verf']))) {
+    echo 'This change has been blocked for your security. Please go back, reload the profile and try again.
+    <br />&gt; <a href="index.php">Go Home</a>';
+    $h->endpage();
+    exit;
+}
 $_POST['ID']         =
     (isset($_POST['ID']) && is_numeric($_POST['ID']))
         ? abs(intval($_POST['ID'])) : '';
