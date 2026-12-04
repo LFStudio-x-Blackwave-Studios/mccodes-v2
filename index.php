@@ -46,7 +46,14 @@ echo "
 $_POST['pn_update'] =
         (isset($_POST['pn_update']))
                 ? strip_tags(stripslashes($_POST['pn_update'])) : '';
-if (!empty($_POST['pn_update']))
+if (!empty($_POST['pn_update'])
+        && (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('index_notepad', $_POST['verf'])))
+{
+    // Saving the notepad is a form post, so it needs the form's token (A15 / B12)
+    echo '<hr /><span style="font-weight:bold;">Your notes were not saved, for your security. Please try again.</span>';
+}
+elseif (!empty($_POST['pn_update']))
 {
     if (strlen($_POST['pn_update']) > 500)
     {
@@ -67,5 +74,6 @@ echo "<hr />Your Personal Notepad:<form action='index.php' method='post'>
 <textarea rows='10' cols='50' name='pn_update'>"
         . htmlentities($ir['user_notepad'], ENT_QUOTES, 'ISO-8859-1')
         . "</textarea><br />
+" . request_csrf_html('index_notepad') . "
 <input type='submit' value='Update Notes' /></form>";
 $h->endpage();

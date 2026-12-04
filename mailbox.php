@@ -254,6 +254,7 @@ function mail_compose(): void
 			</tr>
 			<tr>
 				<td colspan='2'>
+					" . request_csrf_html('mailbox_send') . "
 					<input type='submit' value='Send' />
 				</td>
 			</tr>
@@ -296,6 +297,15 @@ function mail_compose(): void
 function mail_send(): void
 {
     global $db, $userid, $h;
+    // Sending is a form post, so it needs the compose form's token (A15 / B12)
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('mailbox_send', $_POST['verf']))
+    {
+        echo 'This message has been blocked for your security.<br />
+        &gt; <a href="mailbox.php?action=compose">Write it again</a>';
+        $h->endpage();
+        exit;
+    }
     $subj =
             $db->escape(
                     str_replace("\n", '<br />',
