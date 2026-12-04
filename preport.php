@@ -21,7 +21,7 @@ if ($_POST['report'] && $_POST['player'])
     if (strlen($_POST['report']) > 500)
     {
         echo 'You may only enter 500 characters or less here.
-        <br />&gt;<a href="preport.php?ID=' . $_GET['player']
+        <br />&gt;<a href="preport.php?ID=' . $_POST['player']
                 . '">Go Back</a>';
         $h->endpage();
         exit;

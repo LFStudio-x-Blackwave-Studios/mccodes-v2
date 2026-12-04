@@ -250,8 +250,14 @@ def _():
     t = one(f"select ft_id from forum_topics where ft_name='Mod {RUN}'")["ft_id"]
     A.submit(f"forums.php?viewtopic={t}", "reply", fp_text="Second post");
     done = []
-    for act in ("pin", "unpin", "lock", "unlock"):
-        st, b = A.get(f"forums.php?act={act}&topic={t}"); clean(b, act); done.append(act)
+    # pin, unpin, lock and unlock through the topic page's links, which carry a token (A15)
+    for act, col, want in (("pin", "ft_pinned", "1"), ("pin", "ft_pinned", "0"), ("lock", "ft_locked", "1"), ("lock", "ft_locked", "0")):
+        st, b = A.get(f"forums.php?viewtopic={t}")
+        m = re.search(rf"href=['\"]?(forums\.php\?act={act}&amp;[^'\" >]*)", b)
+        assert m, f"no {act} link: {body(b)}"
+        st, b = A.get(m.group(1).replace("&amp;", "&")); clean(b, act)
+        assert one(f"select {col} from forum_topics where ft_id={t}")[col] == want, f"{act}: {body(b)}"
+        done.append(("un" if want == "0" else "") + act)
     p = one(f"select fp_id from forum_posts where fp_topic_id={t} order by fp_id desc limit 1")["fp_id"]
     st, b = A.get(f"forums.php?act=quote&viewtopic={t}&quotename=x&quotetext=y"); clean(b, "quote"); done.append("quote")
     st, b = A.get(f"forums.php?act=edit&post={p}&topic={t}"); clean(b, "edit form")
@@ -259,11 +265,19 @@ def _():
     assert f, f"no edit form: {body(b)}"
     st, b = post_form(A, "forums.php", f, fp_text=f"Edited {RUN}"); clean(b, "editsub"); done.append("edit")
     assert f"Edited {RUN}" in one(f"select fp_text from forum_posts where fp_id={p}")["fp_text"], body(b)
-    st, b = A.get(f"forums.php?act=delepost&post={p}"); clean(b, "delepost"); done.append("delepost")
+    st, b = A.get(f"forums.php?viewtopic={t}")
+    m = re.search(rf"href=['\"]?(forums\.php\?act=delepost&amp;post={p}&amp;[^'\" >]*)", b)
+    assert m, f"no delete-post link: {body(b)}"
+    st, b = A.get(m.group(1).replace("&amp;", "&")); clean(b, "delepost")
+    assert not one(f"select fp_id from forum_posts where fp_id={p}"), f"delepost: {body(b)}"
+    done.append("delepost")
     other = one(f"select ff_id from forum_forums where ff_id<>{fid} and ff_auth='public' order by ff_id limit 1")
     if other:
-        st, b = A.submit(f"forums.php?viewtopic={t}", "move", forum=other["ff_id"]); clean(b, "move"); done.append("move")
-    st, b = A.get(f"forums.php?act=deletopic&topic={t}"); clean(b, "deletopic"); done.append("deletopic")
+        st, b = A.submit(f"forums.php?viewtopic={t}", "move", forum=other["ff_id"]); clean(b, "move")
+        assert one(f"select ft_forum_id from forum_topics where ft_id={t}")["ft_forum_id"] == other["ff_id"], f"move: {body(b)}"
+        done.append("move")
+    # the delete link opens a confirm form (A1)
+    st, b = A.submit(f"forums.php?act=deletopic&topic={t}", "act=deletopic"); clean(b, "deletopic"); done.append("deletopic")
     assert not one(f"select ft_id from forum_topics where ft_id={t}"), body(b)
     return ", ".join(done)
 

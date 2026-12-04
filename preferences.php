@@ -28,6 +28,18 @@ function csrf_error($goBackTo): void
     $h->endpage();
     exit;
 }
+/**
+ * A display picture or forum avatar address must be one the forum's [img]
+ * check would take: http(s), no quotes, spaces or angle brackets (A4).
+ * The page also escapes it on output.
+ * @param string $url
+ * @return bool
+ */
+function picture_url_ok(string $url): bool
+{
+    require_once __DIR__ . '/class/bbcode_engine.php';
+    return bbcode_engine::safe_url($url) === $url;
+}
 switch ($_GET['action'])
 {
 case 'sexchange2':
@@ -277,6 +289,7 @@ function pic_change(): void
 {
     global $ir;
     $code = request_csrf_code('prefs_picchange');
+    $pic = htmlspecialchars($ir['display_pic'], ENT_QUOTES, 'ISO-8859-1');
     echo "
 	<h3>Pic Change</h3>
 	Please note that this must be externally hosted,
@@ -284,7 +297,7 @@ function pic_change(): void
 	<br />
 	Any images that are not 150x150 will be automatically resized
 	<form action='preferences.php?action=picchange2' method='post'>
-    	New Pic: <input type='text' name='newpic' value='{$ir['display_pic']}' />
+    	New Pic: <input type='text' name='newpic' value='{$pic}' />
     	<input type='hidden' name='verf' value='{$code}' />
     	<br />
     	<input type='submit' value='Change Picture' />
@@ -309,6 +322,13 @@ function do_pic_change(): void
                     ? stripslashes($_POST['newpic']) : '';
     if (!empty($npic))
     {
+        if (!picture_url_ok($npic))
+        {
+            echo 'That image address is not allowed. Use a plain https:// link to the picture.<br />
+        	&gt; <a href="preferences.php?action=picchange">Go Back</a>';
+            $h->endpage();
+            exit;
+        }
         if (strlen($npic) < 8 || !str_starts_with($npic, 'https://'))
         {
             echo 'Invalid Image.<br />
@@ -350,6 +370,7 @@ function forum_change(): void
 {
     global $ir;
     $code = request_csrf_code('prefs_forumchange');
+    $avatar = htmlspecialchars($ir['forums_avatar'], ENT_QUOTES, 'ISO-8859-1');
     echo "
 	<h3>Forum Info Change</h3>
 	Please note that the avatar must be externally hosted,
@@ -357,7 +378,7 @@ function forum_change(): void
 		<br />
 	Any avatars that are not 150x150 will be automatically resized
 	<form action='preferences.php?action=forumchange2' method='post'>
-    	Avatar: <input type='text' name='forums_avatar' value='{$ir['forums_avatar']}' />
+    	Avatar: <input type='text' name='forums_avatar' value='{$avatar}' />
     	<br />
     	Signature (you may use BBcode):
     		<textarea rows='10' cols='50' name='forums_signature'>{$ir['forums_signature']}</textarea>
@@ -386,6 +407,13 @@ function do_forum_change(): void
                     ? stripslashes($_POST['forums_avatar']) : '';
     if (!empty($av))
     {
+        if (!picture_url_ok($av))
+        {
+            echo 'That image address is not allowed. Use a plain https:// link to the picture.<br />
+        	&gt; <a href="preferences.php?action=forumchange">Go Back</a>';
+            $h->endpage();
+            exit;
+        }
         if (strlen($av) < 8 || !str_starts_with($av, 'https://'))
         {
             echo 'Invalid Image.<br />
