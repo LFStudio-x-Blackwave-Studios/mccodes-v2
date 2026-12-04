@@ -8,7 +8,7 @@ harmless inputs. Run after verify_seed.py. Writes out/verify-sec2_economy.json."
 import html, itertools, os, re, sys, threading, time, urllib.parse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mcclib import (HERE, Session, ENV, sql, one, Steps, Skip, clean, body, U, setu, parse_forms, post_form,
-                    make_player, player_pw, arm)
+                    make_player, player_pw, arm, lose_fight)
 
 steps = Steps("sec2_economy")
 SITE = os.path.join(os.environ.get("MCC_RUN_DIR") or HERE, "site")
@@ -507,8 +507,10 @@ def _():
                         ("same gang", lambda: gang_for(P1, members=(P2,))),
                         ("low health", lambda: setu("hp=3", P2))):
         free(P1, P2, P3)
+        # The token comes from the attack page on this same target while the fight was still allowed (same city,
+        # no gang, full health), so the turn below carries a good token and only the check itself can stop it.
+        tok = attack_token(S1, P2)
         setup()
-        tok = attack_token(S1, P3)
         hp2 = U("hp", P2)
         st, b = S1.get(f"attack.php?nextstep=1&ID={P2}&wepid={WEAPON}&verf={tok}")
         clean(b, what)
@@ -544,17 +546,36 @@ def _():
 @steps("A22 / B11 + A15 / B12: attacklost.php does nothing without a lost fight and its token")
 def _():
     free(P1, P2)
-    ev0 = int(one(f"select count(*) c from events where evUSER={P2}")["c"])
-    lg0 = int(one(f"select count(*) c from attacklogs where attacker={P1}")["c"])
-    exp0 = U("exp", P1)
+    setu("level=10, exp=500", P1)
+    setu("level=10", P2)
+
+    def counts():
+        return (int(one(f"select count(*) c from events where evUSER={P2}")["c"]),
+                int(one(f"select count(*) c from attacklogs where attacker={P1}")["c"]), U("exp", P1))
+    before = counts()
+    # no lost fight at all
     S1.get(f"attacklost.php?ID={P2}")
     S1.post(f"attacklost.php?ID={P2}", {"x": 1})
     fresh = Session("ecoplay1", player_pw("ecoplay1"))
     fresh.get(f"attacklost.php?ID={P2}")
-    ev1 = int(one(f"select count(*) c from events where evUSER={P2}")["c"])
-    lg1 = int(one(f"select count(*) c from attacklogs where attacker={P1}")["c"])
-    assert (ev1, lg1, U("exp", P1)) == (ev0, lg0, exp0), f"events {ev0}->{ev1}, logs {lg0}->{lg1}, exp {exp0}->{U('exp', P1)}"
-    return "no event, no attack log, no EXP change"
+    assert counts() == before, f"without a lost fight: events, logs, exp {before} -> {counts()}"
+    # a real lost fight: the session now holds the flag, so only the token stands in the way
+    lost = lose_fight(S1, P1, P2, WEAPON)
+    cont = next(f for f in parse_forms(lost) if f"attacklost.php?ID={P2}" in f["action"])
+    S1.get(f"attacklost.php?ID={P2}")
+    S1.post(f"attacklost.php?ID={P2}", {"x": 1})
+    S1.post(f"attacklost.php?ID={P2}", {"verf": "0" * 32})
+    assert counts() == before, f"lost fight, no or wrong token: events, logs, exp {before} -> {counts()}"
+    # the fight's own Continue button still works
+    st, b = post_form(S1, "attack.php", cont)
+    clean(b, "attacklost")
+    after = counts()
+    free(P1, P2)
+    setu("level=1, exp=0", P1)
+    setu("level=1", P2)
+    assert after[:2] == (before[0] + 1, before[1] + 1) and float(after[2]) < float(before[2]), \
+        f"the Continue button did nothing: events, logs, exp {before} -> {after}"
+    return f"no lost fight, or a lost fight without its token: nothing; the Continue button: exp {before[2]} -> {after[2]}"
 
 
 # ---------------------------------------------------------------- A15 / B12: other player links need a token

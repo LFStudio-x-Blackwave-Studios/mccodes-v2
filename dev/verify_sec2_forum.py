@@ -4,7 +4,7 @@ A1, A2, A3, A4, A5, A20, the forum part of A15, and the sign-up captcha check.
 Every check runs against the local disposable stack only, with harmless inputs: a made-up attribute name
 (mccprobe) stands in for anything a browser would run, and saved picture addresses point at 127.0.0.1, which
 the game refuses before any fetch. Run after verify_seed.py. Writes out/verify-sec2_forum.json."""
-import html, os, re, sys, time, urllib.parse
+import html, itertools, os, re, sys, time, urllib.parse
 from html.parser import HTMLParser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mcclib import HERE, Session, ENV, sql, one, Steps, clean, body, parse_forms, make_player, player_pw
@@ -184,15 +184,36 @@ def _():
 
 # ---------------------------------------------------------------- A3: nested BBCode
 
-NESTED = [
-    # the url, style and img callbacks
-    "[url=http://a.example/[style=]x[/url]]Q[/style] [url=http://b.example/x/" + PROBE + "=1//]z[/url]",
-    "[url=http://a.example/[img=]x[/url]]Q [url=http://b.example/x/" + PROBE + "=2//]z[/url]",
-    # plain option tags nested in each other
-    "[size=2[color= " + PROBE + "=3 x]y[/color]]w[/size] Q[/color]",
-    "[font=a[quote= " + PROBE + "=4 b]c]d[/font]",
-    "[email]x[left] " + PROBE + "=5 [/left][/email]",
-]
+def nested_cases():
+    """Nested BBCode, generated: every pair of tags that take an option, one nested in the other's option or
+    body, with the inert marker (a made-up attribute name, PROBE) placed where a broken-out attribute would land.
+    The same list every run (no randomness), so a failure names a case that can be repeated."""
+    opt = {"url": "http://a.example/", "img": "http://a.example/", "style": "color: red", "size": "2",
+           "color": "red", "font": "a", "quote": "q", "email": "e@example.test"}
+    plain = ["b", "left", "code", "email"]
+    shapes = [
+        # an option tag opened inside another's option, closed in the wrong order
+        "[{a}={va}[{b}={vb}]x[/{a}]]Q[/{b}] [{a}={va}x/{m}//]z[/{a}]",
+        # the marker inside the inner option
+        "[{a}={va}[{b}={m}x]y[/{b}]]w[/{a}] Q[/{b}]",
+        # the marker in the outer option after the inner tag
+        "[{a}=[{b}={vb}]{m}]c[/{a}]d[/{b}]",
+    ]
+    marks = [" {p}={n} ", "' {p}={n} x='", '" {p}={n} x="']
+    cases, n = [], 0
+    for a, b in itertools.product(opt, opt):
+        for shape in shapes:
+            for mark in marks:
+                n += 1
+                cases.append(shape.format(a=a, b=b, va=opt[a], vb=opt[b], m=mark.format(p=PROBE, n=n)))
+    for a, b in itertools.product(plain, plain):
+        for mark in marks:
+            n += 1
+            cases.append(f"[{a}]x[{b}]{mark.format(p=PROBE, n=n)}[/{b}][/{a}]")
+    return cases
+
+
+NESTED = nested_cases()
 GOOD = "[url=https://example.test/ok]GOODLINK[/url] [b]BOLD[/b] [style=color: red]RED[/style] [size=3]BIG[/size]"
 
 
@@ -216,7 +237,7 @@ def _():
 
 @steps("A3: nested BBCode in a signature can't add attributes either")
 def _():
-    sig = "SIGSTART " + NESTED[0] + " " + NESTED[2] + " SIGEND"
+    sig = "SIGSTART " + NESTED[0] + " " + NESTED[4] + " SIGEND"
     assert len(sig) <= 250
     st, b = S.submit("preferences.php?action=forumchange", "forumchange2", forums_avatar="", forums_signature=sig)
     clean(b, "signature save")

@@ -432,3 +432,93 @@ def web(cmd, user="www-data"):
     out = subprocess.run(["docker", "compose", "exec", "-T", "-u", user, "-w", "/var/www/html", "web", "sh", "-c", cmd],
                          capture_output=True, text=True, cwd=HERE)
     return out.returncode, (out.stdout + out.stderr)
+
+
+class TableLock:
+    """Holds LOCK TABLES <table> READ on a database connection of its own until release(). Requests can still
+    read the table but wait at their first write to it, after they have read their page-start snapshot. A check
+    can then line up "both requests read the row before either writes" without relying on timing. Only for the
+    shipped MyISAM tables, where a READ lock blocks other sessions' writes."""
+
+    def __init__(self, table):
+        self.buf = b""
+        self.p = subprocess.Popen(["docker", "compose", "exec", "-T", "db", "mysql", "-uroot", "-prootpass1", "-n",
+                                   "-N", "-B", "mccv2"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, cwd=HERE)
+        self.send(f"LOCK TABLES `{table}` READ; SELECT 'mcc-locked';")
+        self._wait(b"mcc-locked")
+
+    def send(self, q):
+        self.p.stdin.write((q + "\n").encode())
+        self.p.stdin.flush()
+
+    def _wait(self, marker, timeout=30):
+        import select, time
+        end = time.time() + timeout
+        while marker not in self.buf:
+            left = end - time.time()
+            r = select.select([self.p.stdout], [], [], max(0, left))[0] if left > 0 else []
+            if not r:
+                raise AssertionError(f"lock connection: no {marker!r} after {timeout}s: {self.buf[-200:]!r}")
+            chunk = os.read(self.p.stdout.fileno(), 4096)
+            if not chunk:
+                raise AssertionError(f"lock connection closed: {self.buf[-200:]!r}")
+            self.buf += chunk
+
+    @staticmethod
+    def waiting():
+        """How many connections are waiting for a table lock (MariaDB: table level lock, MySQL 8: metadata lock)."""
+        return int(one("select count(*) c from information_schema.processlist "
+                       "where state like 'Waiting for table%lock'")["c"])
+
+    def wait_for(self, n, timeout=20):
+        import time
+        end = time.time() + timeout
+        while time.time() < end:
+            if self.waiting() >= n:
+                return True
+            time.sleep(0.1)
+        return False
+
+    def release(self, then=""):
+        """Unlock, then run `then` (SQL) on the same connection straight away, before the waiting requests'
+        next statements."""
+        if self.p is None:
+            return
+        try:
+            self.send(f"UNLOCK TABLES; {then} SELECT 'mcc-released';")
+            self._wait(b"mcc-released")
+        finally:
+            self.p.stdin.close()
+            self.p.wait(timeout=30)
+            self.p = None
+
+
+def lose_fight(s, uid, target, weapon, turns=60):
+    """Precondition helper: player uid really loses a fight to target in session s, so the session holds the
+    lost-fight flag and the page offers attacklost.php with its token. The two players' stats and the target's
+    health are set for it and put back after. Returns the html of the turn that lost."""
+    keep = {u: one(f"select strength, agility, guard from userstats where userid={u}") for u in (uid, target)}
+    hp = one(f"select maxhp from users where userid={target}")["maxhp"]
+    arm(uid, weapon)
+    arm(target, weapon)
+    sql(f"update users set attacking=0, jail=0, hospital=0, location=1, gang=0 where userid in ({uid}, {target})")
+    sql(f"update users set hp=maxhp, energy=maxenergy where userid={uid}")
+    sql(f"update users set maxhp=100000, hp=100000 where userid={target}")
+    sql(f"update userstats set strength=1, agility=1, guard=1 where userid={uid}")
+    sql(f"update userstats set strength=100000, agility=100000, guard=100000 where userid={target}")
+    try:
+        st, b = s.get(f"attack.php?ID={target}")
+        for _ in range(turns):
+            clean(b, "attack turn")
+            if "attacklost.php" in b:
+                return b
+            m = re.search(r"href=['\"]?(attack\.php\?nextstep=[^'\" >]+)", b)
+            if not m:
+                raise AssertionError(f"fight stopped before it was lost: {body(b, 200)}")
+            st, b = s.get(_html.unescape(m.group(1)))
+        raise AssertionError(f"fight not lost in {turns} turns")
+    finally:
+        for u, r in keep.items():
+            sql(f"update userstats set strength={r['strength']}, agility={r['agility']}, guard={r['guard']} where userid={u}")
+        sql(f"update users set maxhp={hp}, hp={hp} where userid={target}")

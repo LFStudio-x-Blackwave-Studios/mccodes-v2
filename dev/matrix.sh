@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 . ./paypal-env.sh
 O=$MCC_RUN_DIR/out
 # MCC_COMBOS limits the run, e.g. MCC_COMBOS="mariadb:10.11/loose mariadb:10.6/loose"
-COMBOS=${MCC_COMBOS:-"mysql:8.0/loose mysql:8.0/strict mariadb:10.11/loose mariadb:10.11/strict mariadb:10.6/loose"}
+COMBOS=${MCC_COMBOS:-"mysql:8.0/loose mysql:8.0/strict mariadb:10.11/loose mariadb:10.11/strict mariadb:10.6/loose mariadb:10.6/strict"}
 for combo in $COMBOS; do
   set -- ${combo/\// }; name="${1//[:.]/-}-$2"
   echo "=== $name $(date +%T)"

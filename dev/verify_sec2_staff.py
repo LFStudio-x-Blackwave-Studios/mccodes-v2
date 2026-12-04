@@ -530,6 +530,11 @@ def _():
                                                                         "verf": t, "save": "OFF"}) for s, t in zip(sessions, toks)])
         too_many = sum(1 for r in out if isinstance(r, tuple) and "Too many" in r[1])
         rows = int(one("select count(*) c from login_attempts where login_name='s2player'")["c"])
+        # Every try must have reached the game: none failed on the way, and each was either checked against the
+        # password (and recorded) or refused, so a burst where every request errored can't pass as "none got through"
+        failed = [r for r in out if not isinstance(r, tuple) or r[0] != 200]
+        assert not failed, f"{len(failed)} of {n} tries failed on the way: {failed[:2]}"
+        assert rows + too_many == n, f"{n} parallel tries: {rows} recorded, {too_many} refused, the rest unaccounted for"
         # the next try, one at a time, is refused too
         s = Session()
         st, b = s.post("authenticate.php", {"username": "s2player", "password": "wrong-guess", "verf": login_token(s), "save": "OFF"})
