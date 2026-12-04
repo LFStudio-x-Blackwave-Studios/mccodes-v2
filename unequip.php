@@ -19,7 +19,7 @@ if (!isset($_GET['type'])
     exit;
 }
 if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-        || !verify_csrf_code('unequip', $_GET['verf']))
+        || !verify_csrf_code("unequip_{$_GET['type']}", $_GET['verf']))
 {
     echo 'This action has been blocked for your security.<br />&gt; <a href="inventory.php">Back to your inventory</a>';
     $h->endpage();

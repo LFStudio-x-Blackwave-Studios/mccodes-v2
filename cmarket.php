@@ -65,7 +65,6 @@ function cmarket_index(): void
               LEFT JOIN `users` AS `u` ON `u`.`userid` = `cm`.`cmADDER`
               ORDER BY (`cmPRICE`/`cmQTY`) ASC';
     $q = $db->query($sql);
-    $remove_code = request_csrf_code('cmarket_remove');
 
     while ($r = $db->fetch_row($q))
     {
@@ -74,7 +73,7 @@ function cmarket_index(): void
         {
             $link =
                     '<a href="cmarket.php?action=remove&amp;ID=' . $r['cmID']
-                            . '&amp;verf=' . $remove_code . '">Remove</a>';
+                            . '&amp;verf=' . request_csrf_code("cmarket_remove_{$r['cmID']}") . '">Remove</a>';
         }
         else
         {
@@ -118,7 +117,7 @@ function crystal_remove(): void
         exit;
     }
     if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-            || !verify_csrf_code('cmarket_remove', $_GET['verf']))
+            || !verify_csrf_code("cmarket_remove_{$_GET['ID']}", $_GET['verf']))
     {
         echo 'This action has been blocked for your security.<br />&gt; <a href="cmarket.php">Try again</a>';
         $h->endpage();

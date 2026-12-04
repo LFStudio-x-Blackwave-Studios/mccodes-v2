@@ -77,7 +77,6 @@ Only the last 25 messages sent to you are visible.<br />
 		<td class="h" width="70%">Subject/Message</td>
 	</tr>
 OUT;
-    $delete_code = request_csrf_code('mailbox_delete');
     $q =
             $db->query(
                     "SELECT `m`.*, `userid`, `username`
@@ -101,6 +100,7 @@ OUT;
             echo 'SYSTEM';
         }
         $fm = urlencode($r['mail_text']);
+        $delete_code = request_csrf_code("mailbox_delete_{$r['mail_id']}");
         print
                 <<<EOF
 				</td>
@@ -390,7 +390,7 @@ function mail_delete(): void
     global $db, $userid, $h;
     // The Delete link carries a token (A15 / B12)
     if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-            || !verify_csrf_code('mailbox_delete', $_GET['verf']))
+            || !verify_csrf_code('mailbox_delete_' . (int) ($_GET['ID'] ?? 0), $_GET['verf']))
     {
         echo 'This action has been blocked for your security.<br />
         &gt; <a href="mailbox.php">Back</a>';

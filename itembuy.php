@@ -29,7 +29,7 @@ if (empty($_GET['ID']) OR empty($_POST['qty']))
     echo 'Invalid use of file';
 }
 elseif (!isset($_POST['verf']) || !is_string($_POST['verf'])
-        || !verify_csrf_code('itembuy', $_POST['verf']))
+        || !verify_csrf_code("itembuy_{$_GET['ID']}", $_POST['verf']))
 {
     echo 'This purchase has been blocked for your security.<br />&gt; <a href="shops.php">Back to the shops</a>';
 }

@@ -23,7 +23,9 @@ if (!isset($_GET['action']))
 // Changes need a token (M11): the add and comment forms post one, Remove links carry one
 $list_verf = $_POST['verf'] ?? ($_GET['verf'] ?? null);
 if (($_GET['action'] === 'remove' || $_SERVER['REQUEST_METHOD'] === 'POST')
-        && (!is_string($list_verf) || !verify_csrf_code('blacklist', $list_verf)))
+        && (!is_string($list_verf)
+            || !verify_csrf_code(($_GET['action'] === 'remove')
+                    ? 'blacklist_remove_' . (int) ($_GET['b'] ?? 0) : 'blacklist', $list_verf)))
 {
     echo "This action has been blocked for your security.<br />
 &gt; <a href='blacklist.php'>Back</a>";
@@ -94,7 +96,6 @@ Most hated: [";
                     LEFT JOIN `users` AS `u` ON `bl`.`bl_ADDED` = `u`.`userid`
                     WHERE `bl`.`bl_ADDER` = $userid
                     ORDER BY `u`.`username` ASC");
-    $remove_code = request_csrf_code('blacklist');
     while ($r = $db->fetch_row($q))
     {
         $on =
@@ -118,7 +119,7 @@ Most hated: [";
 	<td><a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a> $d</td>
 	<td><a href='mailbox.php?action=compose&ID={$r['userid']}'>Mail</a></td>
 	<td><a href='attack.php?ID={$r['userid']}'>Attack</a></td>
-	<td><a href='blacklist.php?action=remove&amp;b={$r['bl_ID']}&amp;verf={$remove_code}'>Remove</a></td>
+	<td><a href='blacklist.php?action=remove&amp;b={$r['bl_ID']}&amp;verf=" . request_csrf_code("blacklist_remove_{$r['bl_ID']}") . "'>Remove</a></td>
 	<td>" . strip_tags($r['bl_COMMENT'])
                 . "</td> <td><a href='blacklist.php?action=ccomment&b={$r['bl_ID']}'>Change</a></td>
 	<td>$on</td>

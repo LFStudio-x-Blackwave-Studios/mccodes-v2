@@ -19,8 +19,6 @@ $q =
 echo '<h3>Equipped Items</h3><hr />';
 $equip = [];
 // Unequip and Use are links, so they carry a token (M11)
-$unequip_code = request_csrf_code('unequip');
-$itemuse_code = request_csrf_code('itemuse');
 while ($r = $db->fetch_row($q))
 {
     $equip[$r['itmid']] = $r;
@@ -34,7 +32,7 @@ if (isset($equip[$ir['equip_primary']]))
 {
     print
             $equip[$ir['equip_primary']]['itmname']
-                    . "</td><td><a href='unequip.php?type=equip_primary&amp;verf={$unequip_code}'>Unequip Item</a></td>";
+                    . "</td><td><a href='unequip.php?type=equip_primary&amp;verf=" . request_csrf_code('unequip_equip_primary') . "'>Unequip Item</a></td>";
 }
 else
 {
@@ -48,7 +46,7 @@ if (isset($equip[$ir['equip_secondary']]))
 {
     print
             $equip[$ir['equip_secondary']]['itmname']
-                    . "</td><td><a href='unequip.php?type=equip_secondary&amp;verf={$unequip_code}'>Unequip Item</a></td>";
+                    . "</td><td><a href='unequip.php?type=equip_secondary&amp;verf=" . request_csrf_code('unequip_equip_secondary') . "'>Unequip Item</a></td>";
 }
 else
 {
@@ -62,7 +60,7 @@ if (isset($equip[$ir['equip_armor']]))
 {
     print
             $equip[$ir['equip_armor']]['itmname']
-                    . "</td><td><a href='unequip.php?type=equip_armor&amp;verf={$unequip_code}'>Unequip Item</a></td>";
+                    . "</td><td><a href='unequip.php?type=equip_armor&amp;verf=" . request_csrf_code('unequip_equip_armor') . "'>Unequip Item</a></td>";
 }
 else
 {
@@ -138,7 +136,7 @@ else
         	  	[<a href='imadd.php?ID={$i['inv_id']}'>Add To Market</a>]";
         if ($i['effect1_on'] || $i['effect2_on'] || $i['effect3_on'])
         {
-            echo " [<a href='itemuse.php?ID={$i['inv_id']}&amp;verf={$itemuse_code}'>Use</a>]";
+            echo " [<a href='itemuse.php?ID={$i['inv_id']}&amp;verf=" . request_csrf_code("itemuse_{$i['inv_id']}") . "'>Use</a>]";
         }
         if ($i['weapon'] > 0)
         {

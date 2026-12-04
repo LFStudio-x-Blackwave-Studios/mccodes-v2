@@ -30,7 +30,6 @@ $q =
             'SELECT `cgID`, `cgNAME` FROM `crimegroups` ORDER BY `cgORDER` ASC');
 echo "<h3>Criminal Centre</h3><br />
 <table width='75%' cellspacing='1' class='table'><tr><th>Crime</th><th>Cost</th><th>Do</th></tr>";
-$crime_code = request_csrf_code('docrime');
 while ($r = $db->fetch_row($q))
 {
     echo "<tr><td colspan='3' class='h'>{$r['cgNAME']}</td></tr>";
@@ -38,7 +37,7 @@ while ($r = $db->fetch_row($q))
     {
         if ($v['crimeGROUP'] == $r['cgID'])
         {
-            echo "<tr><td>{$v['crimeNAME']}</td><td>{$v['crimeBRAVE']} Brave</td><td><a href='docrime.php?c={$v['crimeID']}&amp;verf={$crime_code}'>Do</a></td></tr>";
+            echo "<tr><td>{$v['crimeNAME']}</td><td>{$v['crimeBRAVE']} Brave</td><td><a href='docrime.php?c={$v['crimeID']}&amp;verf=" . request_csrf_code("docrime_{$v['crimeID']}") . "'>Do</a></td></tr>";
         }
     }
 }

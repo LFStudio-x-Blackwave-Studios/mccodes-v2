@@ -61,7 +61,6 @@ default:
 function imarket_index(): void
 {
     global $db, $userid;
-    $remove_code = request_csrf_code('imarket_remove');
     echo '
 	<br />
 	<table width="100%" cellspacing="1" cellpadding="1" class="table" align="center">
@@ -113,7 +112,7 @@ function imarket_index(): void
         if ($r['imADDER'] == $userid)
         {
             $link =
-                    "[<a href='itemmarket.php?action=remove&amp;ID={$r['imID']}&amp;verf={$remove_code}'>Remove</a>]";
+                    "[<a href='itemmarket.php?action=remove&amp;ID={$r['imID']}&amp;verf=" . request_csrf_code("imarket_remove_{$r['imID']}") . "'>Remove</a>]";
         }
         else
         {
@@ -158,7 +157,7 @@ function itemm_remove(): void
     global $db, $ir, $userid, $h;
     // The Remove link carries a token (A15 / B12)
     if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-            || !verify_csrf_code('imarket_remove', $_GET['verf']))
+            || !verify_csrf_code('imarket_remove_' . (int) ($_GET['ID'] ?? 0), $_GET['verf']))
     {
         echo 'This action has been blocked for your security.<br />
         &gt; <a href="itemmarket.php">Back</a>';

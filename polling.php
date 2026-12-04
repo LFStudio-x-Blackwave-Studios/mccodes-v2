@@ -40,7 +40,7 @@ echo "<hr />\n";
 if ($_POST['choice'] && $_POST['poll'])
 {
     if (!isset($_POST['verf']) || !is_string($_POST['verf'])
-            || !verify_csrf_code('polling', $_POST['verf']))
+            || !verify_csrf_code("polling_{$_POST['poll']}", $_POST['verf']))
     {
         echo "This vote has been blocked for your security.<br />
 		&gt; <a href='polling.php'>Try again</a>";
@@ -106,7 +106,6 @@ else
     }
     else
     {
-        $vote_code = request_csrf_code('polling');
         while ($r = $db->fetch_row($q))
         {
             if (!empty($ir['voted'][$r['id']]))
@@ -168,7 +167,7 @@ else
             {
                 echo "<br />
             <form action='polling.php' method='post'>
-				<input type='hidden' name='verf' value='{$vote_code}' />
+				<input type='hidden' name='verf' value='" . request_csrf_code("polling_{$r['id']}") . "' />
 				<input type='hidden' name='poll' value='{$r['id']}' />
 				<table cellspacing='1' width='75%' class='table'>
 					<tr>

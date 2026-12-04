@@ -1702,7 +1702,7 @@ function delepost(): void
     }
     $post = $db->fetch_row($q3);
     $db->free_result($q3);
-    forum_require_token("forums_delepost_{$post['fp_topic_id']}", $_GET);
+    forum_require_token("forums_delepost_{$post['fp_id']}", $_GET);
     $q =
             $db->query(
                     "SELECT `ft_name`
@@ -1840,11 +1840,11 @@ function get_links(array $r, int &$no): array
                 'ISO-8859-1')) . "'>Quote Post</a>]";
     $elink = check_access('manage_forums') || $ir['userid'] == $r['fp_poster_id'] ? "[<a href='forums.php?act=edit&amp;post={$r['fp_id']}&amp;topic={$_GET['viewtopic']}'>Edit Post</a>]" : '';
     $no++;
-    // one token per page for all its delete links (A15)
-    static $del_csrf = null;
-    if ($no > 1 && check_access('manage_forums') && $del_csrf === null)
+    // one token per delete link (A15), so deleting one post leaves the others' links working
+    $del_csrf = '';
+    if ($no > 1 && check_access('manage_forums'))
     {
-        $del_csrf = request_csrf_code("forums_delepost_{$_GET['viewtopic']}");
+        $del_csrf = request_csrf_code("forums_delepost_{$r['fp_id']}");
     }
     $dlink = ($no > 1 && check_access('manage_forums')) ? "[<a href='forums.php?act=delepost&amp;post={$r['fp_id']}&amp;verf={$del_csrf}'>Delete Post</a>]" : '';
     return [$qlink, $elink, $dlink];

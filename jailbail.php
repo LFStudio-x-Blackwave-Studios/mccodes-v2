@@ -21,7 +21,7 @@ $_GET['ID'] =
                 ? abs(intval($_GET['ID'])) : 0;
 // The jail's links carry a token (A15 / B12)
 if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-        || !verify_csrf_code('jailbail', $_GET['verf']))
+        || !verify_csrf_code("jailbail_{$_GET['ID']}", $_GET['verf']))
 {
     echo 'This action has been blocked for your security.<br />
     &gt; <a href="jail.php">Back to the jail</a>';

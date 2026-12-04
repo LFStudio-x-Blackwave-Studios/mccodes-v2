@@ -23,7 +23,9 @@ if (!isset($_GET['action']))
 // Changes need a token (M11): the add and comment forms post one, Remove links carry one
 $list_verf = $_POST['verf'] ?? ($_GET['verf'] ?? null);
 if (($_GET['action'] === 'remove' || $_SERVER['REQUEST_METHOD'] === 'POST')
-        && (!is_string($list_verf) || !verify_csrf_code('friendslist', $list_verf)))
+        && (!is_string($list_verf)
+            || !verify_csrf_code(($_GET['action'] === 'remove')
+                    ? 'friendslist_remove_' . (int) ($_GET['f'] ?? 0) : 'friendslist', $list_verf)))
 {
     echo "This action has been blocked for your security.<br />
 &gt; <a href='friendslist.php'>Back</a>";
@@ -97,7 +99,6 @@ Most hated: [";
                      LEFT JOIN `users` AS `u` ON `fl`.`fl_ADDED` = `u`.`userid`
                      WHERE `fl`.`fl_ADDER` = $userid
                      ORDER BY `u`.`username` ASC");
-    $remove_code = request_csrf_code('friendslist');
     while ($r = $db->fetch_row($q))
     {
         $on =
@@ -123,7 +124,7 @@ Most hated: [";
 			<td><a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a> $d</td>
 			<td><a href='mailbox.php?action=compose&amp;ID={$r['userid']}'>Mail</a></td>
 			<td><a href='attack.php?ID={$r['userid']}'>Attack</a></td>
-			<td><a href='friendslist.php?action=remove&amp;f={$r['fl_ID']}&amp;verf={$remove_code}'>Remove</a></td>
+			<td><a href='friendslist.php?action=remove&amp;f={$r['fl_ID']}&amp;verf=" . request_csrf_code("friendslist_remove_{$r['fl_ID']}") . "'>Remove</a></td>
 			<td>" . strip_tags($r['fl_COMMENT'])
                 . "</td>
             <td><a href='friendslist.php?action=ccomment&f={$r['fl_ID']}'>Change</a></td>

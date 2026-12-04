@@ -43,7 +43,6 @@ default:
 function contacts_list(): void
 {
     global $db, $userid;
-    $remove_code = request_csrf_code('contactlist_remove');
     echo "
 <a href='contactlist.php?action=add'>&gt; Add a Contact</a><br />
 These are the people on your contact list.
@@ -81,7 +80,7 @@ These are the people on your contact list.
 	<td><a href="mailbox.php?action=compose&ID=' . $r['userid']
                 . '">Mail</a></td>
 	<td><a href="contactlist.php?action=remove&amp;contact=' . $r['cl_ID']
-                . '&amp;verf=' . $remove_code . '">Remove</a></td>
+                . '&amp;verf=' . request_csrf_code("contactlist_remove_{$r['cl_ID']}") . '">Remove</a></td>
 		</tr>
    ';
     }
@@ -152,7 +151,7 @@ function remove_contact(): void
     global $db, $userid, $h;
     // The Remove link carries a token (A15 / B12)
     if (!isset($_GET['verf']) || !is_string($_GET['verf'])
-            || !verify_csrf_code('contactlist_remove', $_GET['verf']))
+            || !verify_csrf_code('contactlist_remove_' . (int) ($_GET['contact'] ?? 0), $_GET['verf']))
     {
         echo 'This action has been blocked for your security.<br />
         &gt; <a href="contactlist.php">Back</a>';
