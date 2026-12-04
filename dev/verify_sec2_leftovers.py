@@ -186,14 +186,12 @@ def _():
 
 # ---------------------------------------------------------------- v2.5 only
 
-def v25_only():
-    if GAME != "v2.5":
-        raise Skip("v2.5 only (v2 has no side panel picture or currency words; K27 and K31 cover the rest)")
+# These run in v2.5 only: v2 has no side panel picture or currency words, and its K27 and K31 checks cover the rest
+v25_steps = steps if GAME == "v2.5" else (lambda title: (lambda fn: fn))
 
 
-@steps("leftover (v2.5): the side panel prints the player's picture name and username as text")
+@v25_steps("leftover (v2.5): the side panel prints the player's picture name and username as text")
 def _():
-    v25_only()
     name0 = U("username", P1)
     setu(f"attack_image='a.png'' data-{MARK}=''1', username='s2f''{MARK}'", P1)
     try:
@@ -207,9 +205,8 @@ def _():
     return "picture name and username stay inside their attributes"
 
 
-@steps("leftover (v2.5): Basic Settings saves the money and crystals words")
+@v25_steps("leftover (v2.5): Basic Settings saves the money and crystals words")
 def _():
-    v25_only()
     before = {r["conf_name"]: r["conf_value"] for r in sql("select conf_name, conf_value from settings "
                                                              "where conf_name in ('money', 'crystals')")}
     try:
@@ -225,9 +222,8 @@ def _():
     return f"money -> Gold{RUN}, crystals saved encoded like the installer does; put back"
 
 
-@steps("leftover (v2.5): staff with manage_users can delete from a player's inventory, but not an administrator's")
+@v25_steps("leftover (v2.5): staff with manage_users can delete from a player's inventory, but not an administrator's")
 def _():
-    v25_only()
     sql("delete from users_roles where staff_role in (select id from (select id from staff_roles where name='S2F Users') x)")
     sql("delete from staff_roles where name='S2F Users'")
     sql("insert into staff_roles (name, manage_users, view_user_inventory) values ('S2F Users', 1, 1)")
@@ -258,9 +254,8 @@ def _():
     return "player's item deleted; administrator's item kept"
 
 
-@steps("leftover (v2.5): Edit crime saves 0 crystals, 0 jail time and 0 XP")
+@v25_steps("leftover (v2.5): Edit crime saves 0 crystals, 0 jail time and 0 XP")
 def _():
-    v25_only()
     g = one("select cgID from crimegroups order by cgID limit 1")
     if not g:
         sql("insert into crimegroups (cgNAME, cgORDER) values ('S2F Group', 1)")
@@ -285,9 +280,8 @@ def _():
     return "crystals, jail time and XP saved as 0"
 
 
-@steps("leftover (v2.5): the lucky box text gives the same daily limit as the code")
+@v25_steps("leftover (v2.5): the lucky box text gives the same daily limit as the code")
 def _():
-    v25_only()
     cap = re.search(r"boxes_opened'\] >= (\d+)", site_file("lucky.php")).group(1)
     free(P1)
     setu("boxes_opened=0", P1)
