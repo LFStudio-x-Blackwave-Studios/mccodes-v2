@@ -114,7 +114,7 @@ else
     		<td>
    		";
         echo ($r['display_pic'])
-                ? '<img src="' . $r['display_pic']
+                ? '<img src="' . htmlspecialchars($r['display_pic'], ENT_QUOTES, 'ISO-8859-1')
                         . '" width="150px" height="150px" alt="User Display Pic" title="User Display Pic" />'
                 : 'No Image';
         $sh = ($ir['user_level'] > 1) ? 'Staff Info' : '&nbsp;';

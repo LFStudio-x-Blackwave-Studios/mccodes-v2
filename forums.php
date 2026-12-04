@@ -88,6 +88,26 @@ function forums_rank($tp): string
     return $new_rank;
 }
 
+/**
+ * Staff topic and post tools need the token from the page that offered them
+ * (A15): links carry it as ?verf=, forms post it.
+ * @param string $formid
+ * @param array $src $_GET or $_POST
+ * @return void Ends the page if the token is missing or wrong
+ */
+function forum_require_token(string $formid, array $src): void
+{
+    global $h;
+    if (!isset($src['verf']) || !is_string($src['verf'])
+            || !verify_csrf_code($formid, $src['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />
+        &gt; <a href="forums.php" title="Go Back">Go Back</a>';
+        $h->endpage();
+        exit;
+    }
+}
+
 $bbc = bbcode::getInstance();
 echo '<h3>Forums</h3><hr />';
 if ($ir['forumban'] > 0)
@@ -566,7 +586,8 @@ function get_cached_userdata(int|string $fp_poster_id, array &$precache): array
     {
         $rank = forums_rank($memb['posts']);
         $av = $memb['forums_avatar']
-            ? '<img src="' . $memb['forums_avatar'] . '" style="max-width:100px; max-height:100px;" />'
+            ? '<img src="' . htmlspecialchars($memb['forums_avatar'], ENT_QUOTES, 'ISO-8859-1')
+                . '" style="max-width:100px; max-height:100px;" />'
             : '<img src="noav.gif" />';
         $memb['forums_signature'] = $memb['forums_signature']
             ? $bbc->bbcode_parse($memb['forums_signature'])
@@ -582,16 +603,20 @@ function topic_management_options(): void
 {
     echo '<br>';
     if (check_access('manage_forums')) {
+        $move_csrf = request_csrf_code("forums_move_{$_GET['viewtopic']}");
+        $pin_csrf = request_csrf_code("forums_pin_{$_GET['viewtopic']}");
+        $lock_csrf = request_csrf_code("forums_lock_{$_GET['viewtopic']}");
         echo "<form action='forums.php?act=move&amp;topic={$_GET['viewtopic']}' method='post'>
+    <input type='hidden' name='verf' value='{$move_csrf}' />
     <b>Move topic to:</b> " . forum_dropdown('forum', -1)
             . "
 	<input type='submit' value='Move' />
 	</form>
 	<br />
-	<a href='forums.php?act=pin&amp;topic={$_GET['viewtopic']}'>
+	<a href='forums.php?act=pin&amp;topic={$_GET['viewtopic']}&amp;verf={$pin_csrf}'>
 		<img src='sticky.jpg' alt='Pin/Unpin Topic' title='Pin/Unpin Topic' />
 	</a>
-	<a href='forums.php?act=lock&amp;topic={$_GET['viewtopic']}'>
+	<a href='forums.php?act=lock&amp;topic={$_GET['viewtopic']}&amp;verf={$lock_csrf}'>
 		<img src='lock.jpg' alt='Lock/Unlock Topic' title='Lock/Unlock Topic' />
 	</a>
 	<a href='forums.php?act=deletopic&amp;topic={$_GET['viewtopic']}'>
@@ -1185,13 +1210,14 @@ You have no permission to edit this post.<br />
     ";
     $edit_csrf = request_csrf_code("forums_editpost_{$_GET['post']}");
     $fp_text = htmlentities($post['fp_text'], ENT_QUOTES, 'ISO-8859-1');
+    $fp_subject = htmlspecialchars($post['fp_subject'], ENT_QUOTES, 'ISO-8859-1');
     echo <<<EOF
 <form action='forums.php?act=editsub&topic={$topic['ft_id']}&post={$_GET['post']}' method='post'>
 <input type='hidden' name='verf' value='{$edit_csrf}' />
     <table cellspacing='1' class='table' width='80%'>
         <tr>
         	<td align='right'>Subject:</td>
-        	<td align='left'><input type='text' name='fp_subject' value='{$post['fp_subject']}' /></td>
+        	<td align='left'><input type='text' name='fp_subject' value='{$fp_subject}' /></td>
         </tr>
         <tr>
         	<td align='right'>Post:</td>
@@ -1290,6 +1316,7 @@ You have no permission to edit this post.<br />
         $h->endpage();
         exit;
     }
+    forum_require_token("forums_editpost_{$_GET['post']}", $_POST);
     $_POST['fp_subject'] =
             $db->escape(strip_tags(stripslashes($_POST['fp_subject'])));
     if ((strlen($_POST['fp_subject']) > 150))
@@ -1448,7 +1475,7 @@ function recache_topic($topic): void
 function move(): void
 {
     global $ir, $h, $db;
-    if (!!check_access('manage_forums'))
+    if (!check_access('manage_forums'))
     {
         echo 'There seems to be a error somewhere.<br />
         &gt; <a href="forums.php" title="Go Back">go back</a>';
@@ -1468,6 +1495,7 @@ function move(): void
         $h->endpage();
         exit;
     }
+    forum_require_token("forums_move_{$_GET['topic']}", $_POST);
     $q =
             $db->query(
                     "SELECT `ft_name`, `ft_forum_id`
@@ -1536,6 +1564,7 @@ function lock(): void
         $h->endpage();
         exit;
     }
+    forum_require_token("forums_lock_{$_GET['topic']}", $_GET);
     $q =
             $db->query(
                     "SELECT `ft_name`,`ft_locked`,`ft_forum_id`
@@ -1596,6 +1625,7 @@ function pin(): void
         $h->endpage();
         exit;
     }
+    forum_require_token("forums_pin_{$_GET['topic']}", $_GET);
     $q =
             $db->query(
                     "SELECT `ft_name`, `ft_pinned`, `ft_forum_id`
@@ -1672,6 +1702,7 @@ function delepost(): void
     }
     $post = $db->fetch_row($q3);
     $db->free_result($q3);
+    forum_require_token("forums_delepost_{$post['fp_topic_id']}", $_GET);
     $q =
             $db->query(
                     "SELECT `ft_name`
@@ -1703,6 +1734,13 @@ function delepost(): void
 function deletopic(): void
 {
     global $h, $db;
+    if (!check_access('manage_forums'))
+    {
+        echo 'There seems to be a error somewhere.<br />
+        &gt; <a href="forums.php" title="Go Back">go back</a>';
+        $h->endpage();
+        exit;
+    }
     $_GET['topic'] =
             (isset($_GET['topic']) && is_numeric($_GET['topic']))
                     ? abs(intval($_GET['topic'])) : '';
@@ -1728,6 +1766,20 @@ function deletopic(): void
     }
     $topic = $db->fetch_row($q);
     $db->free_result($q);
+    // The link only asks; the topic goes on a POST with the form's token (A1)
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST')
+    {
+        $del_csrf = request_csrf_code("forums_deletopic_{$_GET['topic']}");
+        echo "Delete the topic <b>{$topic['ft_name']}</b> and all its posts?<br />
+        <form action='forums.php?act=deletopic&amp;topic={$_GET['topic']}' method='post'>
+            <input type='hidden' name='verf' value='{$del_csrf}' />
+            <input type='submit' value='Delete Topic' />
+        </form>
+        &gt; <a href='forums.php?viewtopic={$_GET['topic']}' title='Go Back'>No, go back</a>";
+        $h->endpage();
+        exit;
+    }
+    forum_require_token("forums_deletopic_{$_GET['topic']}", $_POST);
     $db->query(
             "DELETE FROM `forum_topics`
     		    WHERE `ft_id` = {$_GET['topic']}");
@@ -1788,7 +1840,13 @@ function get_links(array $r, int &$no): array
                 'ISO-8859-1')) . "'>Quote Post</a>]";
     $elink = check_access('manage_forums') || $ir['userid'] == $r['fp_poster_id'] ? "[<a href='forums.php?act=edit&amp;post={$r['fp_id']}&amp;topic={$_GET['viewtopic']}'>Edit Post</a>]" : '';
     $no++;
-    $dlink = ($no > 1 && check_access('manage_forums')) ? "[<a href='forums.php?act=delepost&amp;post={$r['fp_id']}'>Delete Post</a>]" : '';
+    // one token per page for all its delete links (A15)
+    static $del_csrf = null;
+    if ($no > 1 && check_access('manage_forums') && $del_csrf === null)
+    {
+        $del_csrf = request_csrf_code("forums_delepost_{$_GET['viewtopic']}");
+    }
+    $dlink = ($no > 1 && check_access('manage_forums')) ? "[<a href='forums.php?act=delepost&amp;post={$r['fp_id']}&amp;verf={$del_csrf}'>Delete Post</a>]" : '';
     return [$qlink, $elink, $dlink];
 }
 

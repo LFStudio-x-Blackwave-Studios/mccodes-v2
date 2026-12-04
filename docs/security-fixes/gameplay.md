@@ -30,7 +30,7 @@ The shipped `docker-compose.yml` also published MySQL and the web server on ever
 
 Posts went through a single pass that removed `javascript:` and a list of event handler names, so other spellings of a script link still got through to `[url]`, and `[style]` could cover the whole page.
 
-`[url]` now decodes the address and makes a link only if it is an absolute http or https URL; anything else shows the link text without a link. `[style]` keeps text styling only (colour, background colour, weight, italics, decoration and font family), so a post can't position or resize itself. The other tags are unchanged.
+`[url]` now decodes the address and makes a link only if it is an absolute http or https URL; anything else is left as the poster typed it, with no link (changed by the second audit's A3 fix, see [audit2-forum.md](audit2-forum.md)). `[style]` keeps text styling only (colour, background colour, weight, italics, decoration and font family), so a post can't position or resize itself. The other tags are unchanged.
 
 ## M10 Balance races
 

@@ -58,7 +58,10 @@ if (!empty($username))
 {
     if ($set['regcap_on'])
     {
-        if (!$_SESSION['captcha'] || !isset($_POST['captcha'])
+        // A form posted without a captcha in the session (expired, or never
+        // loaded) is refused like a wrong answer, without a PHP warning
+        if (empty($_SESSION['captcha']) || !isset($_POST['captcha'])
+                || !is_string($_POST['captcha'])
                 || $_SESSION['captcha'] != $_POST['captcha'])
         {
             unset($_SESSION['captcha']);

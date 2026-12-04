@@ -25,6 +25,15 @@ declare(strict_types=1);
 
 class bbcode_engine
 {
+    /**
+     * Capture for an option ([tag=option]) or for a body that ends up inside an
+     * attribute. The post text is HTML-escaped before parsing, so a quote or an
+     * angle bracket here can only come from markup an earlier tag generated.
+     * Refusing them stops a capture from spanning that markup and unbalancing
+     * its quotes (A3).
+     */
+    public const OPTION = "([^\\]<>']+?)";
+    public const ATTR_BODY = "([^\\[\\]<>']+?)";
     private static ?self $instance = null;
     public array $parsings = [];
     public array $htmls = [];
@@ -76,7 +85,7 @@ class bbcode_engine
             return;
         }
         $this->parsings[] =
-            '/\[' . $tag . '=(.+?)\](.+?)\[\/' . $tag . '\]/';
+            '/\[' . $tag . '=' . self::OPTION . '\](.+?)\[\/' . $tag . '\]/';
         $this->htmls[]    =
             '<' . $tag . ' ' . $optionval . "='\\1'>\\2</" . $tag . '>';
     }
@@ -94,7 +103,7 @@ class bbcode_engine
             return;
         }
         $this->parsings[] =
-            '/\[' . $tag . '=(.+?)\](.+?)\[\/' . $tag . '\]/';
+            '/\[' . $tag . '=' . self::OPTION . '\](.+?)\[\/' . $tag . '\]/';
         $this->htmls[]    =
             '<' . $reptag . ' ' . $optionval . "='\\1'>\\2</" . $reptag
             . '>';
@@ -113,7 +122,7 @@ class bbcode_engine
             return;
         }
         $this->parsings[] =
-            '/\[' . $tag . '=(.+?)\](.+?)\[\/' . $tag . '\]/';
+            '/\[' . $tag . '=' . self::OPTION . '\](.+?)\[\/' . $tag . '\]/';
         $this->htmls[]    =
             '<' . $reptag . ' ' . $optionval . "='mailto:\\1'>\\2</"
             . $reptag . '>';
@@ -130,7 +139,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '=(.+?)\]/';
+        $this->parsings[] = '/\[' . $tag . '=' . self::OPTION . '\]/';
         $this->htmls[]    = '<' . $tag . ' ' . $optionval . "='\\1' />";
     }
 
@@ -146,7 +155,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '' || $reptag == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '=(.+?)\]/';
+        $this->parsings[] = '/\[' . $tag . '=' . self::OPTION . '\]/';
         $this->htmls[]    = '<' . $reptag . ' ' . $optionval . "='\\1' />";
     }
 
@@ -162,7 +171,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '' || $reptag == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '=(.+?)\]/';
+        $this->parsings[] = '/\[' . $tag . '=' . self::OPTION . '\]/';
         $this->htmls[]    =
             '<' . $reptag . ' ' . $optionval . "='mailto:\\1' >\\1</"
             . $reptag . '>';
@@ -179,7 +188,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '\](.+?)\[\/' . $tag . '\]/';
+        $this->parsings[] = '/\[' . $tag . '\]' . self::ATTR_BODY . '\[\/' . $tag . '\]/';
         $this->htmls[]    = '<' . $tag . ' ' . $optionval . "='\\1' />";
     }
 
@@ -195,7 +204,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '' || $reptag == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '\](.+?)\[\/' . $tag . '\]/';
+        $this->parsings[] = '/\[' . $tag . '\]' . self::ATTR_BODY . '\[\/' . $tag . '\]/';
         $this->htmls[]    = '<' . $reptag . ' ' . $optionval . "='\\1' />";
     }
 
@@ -211,7 +220,7 @@ class bbcode_engine
         if ($tag == '' || $optionval == '' || $reptag == '') {
             return;
         }
-        $this->parsings[] = '/\[' . $tag . '\](.+?)\[\/' . $tag . '\]/';
+        $this->parsings[] = '/\[' . $tag . '\]' . self::ATTR_BODY . '\[\/' . $tag . '\]/';
         $this->htmls[]    =
             '<' . $reptag . ' ' . $optionval . "='mailto:\\1'>\\1</"
             . $reptag . '>';
@@ -294,7 +303,7 @@ class bbcode_engine
 
     /**
      * Callback for [url=...]text[/url]: a link only for http(s) addresses,
-     * otherwise just the text.
+     * otherwise the tag is left as written.
      * @param array $m
      * @return string
      */
@@ -303,7 +312,9 @@ class bbcode_engine
         $url = self::safe_url($m[1]);
         if ($url === null)
         {
-            return $m[2];
+            // Leave the tag as written: dropping characters here could
+            // unbalance markup an earlier tag generated (A3)
+            return $m[0];
         }
         return "<a href='" . htmlspecialchars($url, ENT_QUOTES, 'UTF-8') . "'>" . $m[2] . '</a>';
     }
@@ -338,7 +349,7 @@ class bbcode_engine
         }
         if (!$keep)
         {
-            return $m[2];
+            return $m[0]; // as written, see url_tag()
         }
         return "<span style='" . htmlspecialchars(implode('; ', $keep), ENT_QUOTES, 'UTF-8') . "'>"
                 . $m[2] . '</span>';

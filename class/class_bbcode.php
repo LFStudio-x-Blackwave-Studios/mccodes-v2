@@ -11,7 +11,7 @@ class bbcode
 
     public function __construct()
     {
-        require __DIR__ . '/bbcode_engine.php';
+        require_once __DIR__ . '/bbcode_engine.php';
         $this->engine = $this->getEngine();
         $this->engine->cust_tag('/</', '&lt;');
         $this->engine->cust_tag('/>/', '&gt;');
@@ -37,11 +37,12 @@ class bbcode
         $this->engine->adv_bbcode_tag('item', 'li');
         $this->engine->adv_option_tag('font', 'font', 'face');
         $this->engine->adv_option_tag('size', 'font', 'size');
-        // [url] and [style] go through checks (M6): http(s) links only, text styling only
-        $this->engine->cust_tag_with_callback('/\[url=(.+?)\](.+?)\[\/url\]/',
+        // [url] and [style] go through checks (M6): http(s) links only, text styling only.
+        // Options can't span markup an earlier tag made (A3, see bbcode_engine::OPTION).
+        $this->engine->cust_tag_with_callback('/\[url=' . bbcode_engine::OPTION . '\](.+?)\[\/url\]/',
             'bbcode_engine::url_tag');
         $this->engine->adv_option_tag('color', 'font', 'color');
-        $this->engine->cust_tag_with_callback('/\[style=(.+?)\](.+?)\[\/style\]/',
+        $this->engine->cust_tag_with_callback('/\[style=' . bbcode_engine::OPTION . '\](.+?)\[\/style\]/',
             'bbcode_engine::style_tag');
         $this->engine->cust_tag('/\(c\)/', '&copy;');
         $this->engine->cust_tag('/\(tm\)/', '&#153;');
@@ -54,7 +55,7 @@ class bbcode
             "<div align='center'>\\1</div>");
         $this->engine->cust_tag('/\[right\](.+?)\[\/right\]/i',
             "<div align='right'>\\1</div>");
-        $this->engine->cust_tag('/\[quote=(.+?)\]/i',
+        $this->engine->cust_tag('/\[quote=' . bbcode_engine::OPTION . '\]/i',
             "<div class='quotetop'>QUOTE (\\1)</div><div class='quotemain'>");
         $this->engine->cust_tag('/\[quote\]/i',
             "<div class='quotetop'>QUOTE</div><div class='quotemain'>");
@@ -63,8 +64,8 @@ class bbcode
             "<div class='codetop'>CODE</div><div class='codemain'><code>\\1</code></div>");
         $this->engine->cust_tag('/\[codebox\](.+?)\[\/codebox\]/i',
             "<div class='codetop'>CODE</div><div class='codemain' style='height:200px;white-space:pre;overflow:auto'>\\1</div>");
-        $this->engine->cust_tag_with_callback('/\[img=(.+?)\]/i', 'check_image');
-        $this->engine->cust_tag_with_callback('/\[img](.+?)\[\/img\]/i',
+        $this->engine->cust_tag_with_callback('/\[img=' . bbcode_engine::OPTION . '\]/i', 'check_image');
+        $this->engine->cust_tag_with_callback('/\[img]' . bbcode_engine::ATTR_BODY . '\[\/img\]/i',
             'check_image');
         $this->engine->cust_tag('/&nbrlb;/', '<br />');
         $this->engine->cust_tag_with_callback('/\[userbox\]([0-9]+)\[\/userbox\]/i',
