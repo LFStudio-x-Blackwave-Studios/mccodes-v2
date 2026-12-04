@@ -19,12 +19,16 @@ tar -C "$REPO" --exclude=./.git --exclude=./.claude --exclude=./.github --exclud
 #    failure (K1) and see what else breaks there.
 #  MCC_SITE_UNPATCH=/path/to.patch takes one out again (git apply -R). Used to show that a security
 #    check fails on the code without its fix (see docs/verification-2026-12-04.md).
+# When MCC_RUN_DIR is inside the checkout (the default), git apply run in site/ would find the
+# checkout's repository and quietly skip every path outside site/, so the copy would not change at
+# all. GIT_CEILING_DIRECTORIES stops git looking above site/, so it patches the copy as plain files.
+CEIL=$(cd "$R" && pwd)
 if [ -n "${MCC_SITE_PATCH:-}" ]; then
-  (cd "$R/site" && git apply -p1 --whitespace=nowarn "$MCC_SITE_PATCH")
+  (cd "$R/site" && GIT_CEILING_DIRECTORIES="$CEIL" git apply -p1 --whitespace=nowarn "$MCC_SITE_PATCH")
   echo "site copy patched with $MCC_SITE_PATCH"
 fi
 if [ -n "${MCC_SITE_UNPATCH:-}" ]; then
-  (cd "$R/site" && git apply -R -p1 --whitespace=nowarn "$MCC_SITE_UNPATCH")
+  (cd "$R/site" && GIT_CEILING_DIRECTORIES="$CEIL" git apply -R -p1 --whitespace=nowarn "$MCC_SITE_UNPATCH")
   echo "site copy: took out $MCC_SITE_UNPATCH"
 fi
 chmod -R a+rwX "$R/site"
