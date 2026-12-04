@@ -1,0 +1,21 @@
+# Optional overlay: a local stand-in for PayPal's IPN post-back, so ipn_donator.php / ipn_wp.php
+# can be tested without contacting PayPal. Enabled by MCC_PAYPAL_MOCK=1 (see paypal-env.sh),
+# which sets COMPOSE_FILE=compose.yml:compose.paypal.yml. Default runs don't load this file.
+services:
+  web:
+    environment:
+      # Read by the fixed IPN handlers (they post back over HTTPS by default); the mock only speaks http
+      MCC_PAYPAL_IPN_URL: http://ipnpb.paypal.com/cgi-bin/webscr
+    extra_hosts:
+      - "www.paypal.com:${MCC_PAYPAL_IP}"
+      - "ipnpb.paypal.com:${MCC_PAYPAL_IP}"
+    depends_on: [db, paypal]
+  paypal:
+    image: mcc2-php:8.3           # reuse the local image: PHP's built-in server is enough, nothing to pull
+    command: ["php", "-S", "0.0.0.0:80", "/mock/router.php"]
+    volumes:
+      - ./paypal-mock:/mock:ro
+      - ${MCC_RUN_DIR:-.}/out/paypal:/state   # mode file (VERIFIED/INVALID) and a log of every post-back
+    networks:
+      default:
+        ipv4_address: ${MCC_PAYPAL_IP}

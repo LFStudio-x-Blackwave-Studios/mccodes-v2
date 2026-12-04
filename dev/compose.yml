@@ -1,0 +1,24 @@
+name: mcc2
+services:
+  web:
+    build:
+      context: .
+      network: host   # lets apt reach Debian mirrors even where container DNS is broken
+    image: mcc2-php:8.3
+    ports: ["127.0.0.1:${MCC_WEB_PORT:-4577}:80"]
+    depends_on: [db]
+    volumes:
+      - ${MCC_RUN_DIR:-.}/site:/var/www/html
+      - ${MCC_RUN_DIR:-.}/logs:/var/log/apache2
+  db:
+    image: ${DB_IMAGE:-mysql:8.0}
+    ports: ["127.0.0.1:${MCC_DB_PORT:-33077}:3306"]
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass1
+      MYSQL_DATABASE: mccv2
+    tmpfs: [/var/lib/mysql]
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${MCC_SUBNET:-10.250.77.0/24}   # pinned so it works when Docker's default pools are used up
