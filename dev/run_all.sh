@@ -26,5 +26,9 @@ done
 for v in verify_sec_*.py verify_followups.py; do
   [ -f "$v" ] && python3 -I "$v" || true
 done
+# Second-audit regression checks, one script per fix group.
+for v in verify_sec2_*.py; do
+  [ -f "$v" ] && python3 -I "$v" || true
+done
 python3 -I crawl.py "$MCC_RUN_DIR/site" "$O/crawl-seeded" 2000 || true
 python3 -I summary.py || true

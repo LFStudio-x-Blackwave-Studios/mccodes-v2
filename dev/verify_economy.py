@@ -84,7 +84,8 @@ def _():
     setu("money=100000", PA)
     st, b = SA.get("jail.php"); clean(b, "jail list")
     assert f"jailbail.php?ID={PB}" in b, "no bail link for the jailed player"
-    st, b = SA.get(f"jailbail.php?ID={PB}"); clean(b, "bail")
+    bail = re.search(r"href='(jailbail\.php\?ID=%d&[^']*)'" % PB, b)  # the link carries a token (A15 / B12)
+    st, b = SA.get(bail.group(1).replace("&amp;", "&")); clean(b, "bail")
     assert int(U("jail", PB)) == 0 and int(U("money", PA)) == 100000 - 2 * 2000, f"jail {U('jail', PB)}, money {U('money', PA)}: {body(b)}"
     setu("level=1", PB)
     return "jail 30->0, cost level*2000 = 4000"
@@ -96,7 +97,9 @@ def _():
     setu("energy=maxenergy, crimexp=1000", PA)
     sql(f"update users set maxenergy=greatest(maxenergy, 12), energy=greatest(maxenergy, 12) where userid={PA}")
     e0, x0 = int(U("energy", PA)), int(U("crimexp", PA))
-    st, b = SA.get(f"jailbust.php?ID={PB}"); clean(b, "bust")
+    st, b = SA.get("jail.php"); clean(b, "jail list")
+    bust = re.search(r"href='(jailbust\.php\?ID=%d&[^']*)'" % PB, b)  # the link carries a token (A15 / B12)
+    st, b = SA.get(bust.group(1).replace("&amp;", "&")); clean(b, "bust")
     e1, x1 = int(U("energy", PA)), int(U("crimexp", PA))
     if "successfully busted" in b:
         assert int(U("jail", PB)) == 0 and x1 == x0 + 5 and e1 == e0 - 10, (U("jail", PB), x0, x1, e0, e1)
@@ -110,7 +113,7 @@ def _():
 @steps("cyber bank: open an account and deposit (15% fee)")
 def _():
     free(PA)
-    setu("money=10100000, cybermoney=-1", PA)
+    setu("money=10100000, cybermoney=-1, location=5", PA)  # the cyber bank is in city 5 (A21)
     st, b = SA.get("cyberbank.php")
     buy = re.search(r"href='(cyberbank\.php\?buy[^']*)'", b)
     assert buy, f"no sign-up link: {body(b)}"
@@ -123,7 +126,7 @@ def _():
 @steps("cyber bank: withdrawing takes the 7.5% fee out of the account")
 def _():
     free(PA)
-    setu("cybermoney=34000, money=0", PA)
+    setu("cybermoney=34000, money=0, location=5", PA)
     st, b = SA.submit("cyberbank.php", "withdraw", withdraw=10000); clean(b, "cyber withdraw")
     c, m = int(U("cybermoney", PA)), int(U("money", PA))
     assert m == 9250, f"money {m}"

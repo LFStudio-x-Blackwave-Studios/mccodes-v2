@@ -157,7 +157,7 @@ def _():
 
 @steps("item market: buying a listing as a gift for another player")
 def _():
-    free(PA, PB)
+    free(PA, PB, 1)  # the admin buys the gift, and the market refuses players in jail or hospital (A21)
     sql(f"delete from itemmarket where imADDER={PB}")
     sql(f"delete from inventory where inv_userid={PA} and inv_itemid={ITEM}")
     sql(f"insert into itemmarket (imITEM, imADDER, imPRICE, imCURRENCY, imQTY) values ({ITEM}, {PB}, 100, 'money', 1)")
