@@ -187,13 +187,15 @@ if ($_GET['wepid'])
     }
     if (!$fight_on)
     {
-        if ($youdata['energy'] >= $youdata['maxenergy'] / 2)
+        // The first turn costs half the energy bar. Take it only while the player still has
+        // half a bar, in the same statement, so turns sent at once can't spend it twice.
+        $cost = (int) floor($youdata['maxenergy'] / 2);
+        $db->query(
+                "UPDATE `users` SET `energy` = `energy` - {$cost} "
+                        . "WHERE `userid` = {$userid} AND `energy` * 2 >= `maxenergy`");
+        if ($db->affected_rows() > 0)
         {
-            $youdata['energy'] -= floor($youdata['maxenergy'] / 2);
-            $cost = floor($youdata['maxenergy'] / 2);
-            $db->query(
-                    "UPDATE `users` SET `energy` = `energy` - {$cost} "
-                            . "WHERE `userid` = {$userid}");
+            $youdata['energy'] -= $cost;
             $_SESSION['attacklog'] = '';
             $_SESSION['attackdmg'] = 0;
         }
