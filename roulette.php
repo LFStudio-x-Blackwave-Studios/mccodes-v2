@@ -37,6 +37,14 @@ $_SESSION['tresde'] = $_GET['tresde'];
 echo '<h3>Roulette: Pick a number between 0 - 36</h3>';
 if (isset($_POST['bet']) && is_numeric($_POST['bet']))
 {
+    // A bet is a form post, so it carries the form's token
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('roulette', $_POST['verf']))
+    {
+        die(
+                "This bet has been blocked for your security.<br />
+		<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
+    }
     $_POST['bet'] = abs((int) $_POST['bet']);
     if (!isset($_POST['number']))
     {
@@ -64,31 +72,50 @@ if (isset($_POST['bet']) && is_numeric($_POST['bet']))
     }
     $slot = [];
     $slot[1] = rand(0, 36);
+    if ($slot[1] == $_POST['number'])
+    {
+        $won = $_POST['bet'] * 37;
+        $gain = $_POST['bet'] * 36;
+    }
+    else
+    {
+        $won = 0;
+        $gain = -$_POST['bet'];
+    }
+    // Settle the bet only if the player still has the stake, in the same statement, so
+    // bets sent at once can't spend the same money twice (as on the slot machine)
+    if ($_POST['bet'] > 0)
+    {
+        $db->query(
+                "UPDATE `users`
+        		 SET `money` = `money` + ({$gain})
+        		 WHERE `userid` = $userid AND `money` >= {$_POST['bet']}");
+        if ($db->affected_rows() < 1)
+        {
+            die(
+                    "You are trying to bet more than you have.<br />
+			<a href='roulette.php?tresde=$tresder'>&gt; Back</a>");
+        }
+    }
     echo 'You place ' . money_formatter($_POST['bet'])
             . " into the slot and pull the pole.<br />
 	You see the number: <b>$slot[1]</b><br />
 	You bet " . money_formatter($_POST['bet']) . ' ';
     if ($slot[1] == $_POST['number'])
     {
-        $won = $_POST['bet'] * 37;
-        $gain = $_POST['bet'] * 36;
         echo 'and won ' . money_formatter($won)
                 . ' by matching the number you bet pocketing you '
                 . money_formatter($gain) . ' extra.';
     }
     else
     {
-        $won = 0;
-        $gain = -$_POST['bet'];
         echo 'and lost it.';
     }
-    $db->query(
-            "UPDATE `users`
-    		 SET `money` = `money` + ({$gain})
-    		 WHERE `userid` = $userid");
     $tresder = rand(100, 999);
+    $bet_csrf = request_csrf_html('roulette');
     echo "<br />
 	<form action='roulette.php?tresde={$tresder}' method='post'>
+    	{$bet_csrf}
     	<input type='hidden' name='bet' value='{$_POST['bet']}' />
     	<input type='hidden' name='number' value='{$_POST['number']}' />
     	<input type='submit' value='Another time, same bet.' />
@@ -102,6 +129,7 @@ else
 	The maximum bet for your level is ' . money_formatter($maxbet)
             . ".<br />
 	<form action='roulette.php?tresde={$tresder}' method='POST'>
+		" . request_csrf_html('roulette') . "
 		Bet: \$<input type='text' name='bet' value='5' /><br />
 		Pick (0-36): <input type='text' name='number' value='18' /><br />
 		<input type='submit' value='Play!!' />
