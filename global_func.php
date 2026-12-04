@@ -1233,35 +1233,57 @@ function set_session_cookie_params(): void
 }
 
 /**
- *
- * @return string The URL of the game.
+ * Kept for code that still calls it: the game's host and folder, see game_site_address().
+ * @return string
  */
 function determine_game_urlbase(): string
 {
-    $domain = $_SERVER['HTTP_HOST'];
-    $turi = $_SERVER['REQUEST_URI'];
-    $turiq = '';
-    for ($t = strlen($turi) - 1; $t >= 0; $t--)
+    return game_site_address()[1];
+}
+
+/**
+ * The game's own address for absolute links: the referral link, the gang forum link and
+ * the PayPal return and notify addresses. It comes from the site_url setting (Basic
+ * Settings), or, while that is empty, from the server's own name and the script's folder.
+ * It never comes from the Host header a visitor sends.
+ * @return array{0: string, 1: string} [scheme, host with any port and folder, no trailing slash]
+ */
+function game_site_address(): array
+{
+    global $set;
+    $configured = parse_site_url((string)($set['site_url'] ?? ''));
+    if ($configured !== null)
     {
-        if ($turi[$t] != '/')
-        {
-            $turiq = $turi[$t] . $turiq;
-        }
-        else
-        {
-            break;
-        }
+        return $configured;
     }
-    $turiq = '/' . $turiq;
-    if ($turiq == '/')
+    $scheme = game_url_scheme();
+    $host = strtolower((string)($_SERVER['SERVER_NAME'] ?? ''));
+    if (!preg_match('/^[a-z0-9.-]+$/', $host))
     {
-        $domain .= substr($turi, 0, -1);
+        $host = 'localhost';
     }
-    else
+    $port = (int)($_SERVER['SERVER_PORT'] ?? 0);
+    if ($port > 0 && $port !== ($scheme === 'https' ? 443 : 80))
     {
-        $domain .= str_replace($turiq, '', $turi);
+        $host .= ':' . $port;
     }
-    return $domain;
+    $folder = str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/')));
+    $folder = preg_match('#^[A-Za-z0-9._~/-]*$#', $folder) ? rtrim($folder, '/') : '';
+    return [$scheme, $host . $folder];
+}
+
+/**
+ * Checks a site address such as https://example.com or https://example.com/game.
+ * @param string $url
+ * @return array{0: string, 1: string}|null [scheme, host with any port and folder], or null if it isn't one
+ */
+function parse_site_url(string $url): ?array
+{
+    if (!preg_match('#^(https?)://([A-Za-z0-9.-]+(?::[0-9]{1,5})?)(/[A-Za-z0-9._~/-]*)?$#i', trim($url), $m))
+    {
+        return null;
+    }
+    return [strtolower($m[1]), strtolower($m[2]) . rtrim($m[3] ?? '', '/')];
 }
 
 /**

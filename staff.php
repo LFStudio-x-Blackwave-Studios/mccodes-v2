@@ -121,6 +121,7 @@ function display_basic_settings_form(): void
         '60' => 'Every Hour',
         'login' => 'Every Login',
     ];
+    $site_url           = htmlspecialchars((string)($set['site_url'] ?? ''), ENT_QUOTES, 'ISO-8859-1');
     echo "
         <h3>Basic Settings</h3>
         <hr />
@@ -140,6 +141,7 @@ function display_basic_settings_form(): void
             IQ per crystal: <input type='text' name='ct_iqpercrys' value='{$set['ct_iqpercrys']}' /><br />
             Money per crystal: <input type='text' name='ct_moneypercrys' value='{$set['ct_moneypercrys']}' /><br />
             Will Potion Item: " . $willp_dropdown . "<br />
+            Site address for links and PayPal (e.g. https://example.com or https://example.com/game; empty uses the server's own name): <input type='text' name='site_url' value='{$site_url}' /><br />
             {$csrf}
             <input type='submit' value='Update Settings' />
         </form>";
@@ -179,6 +181,11 @@ function process_post_data(): void
     $_POST['validate_period']  = isset($_POST['validate_period']) && in_array($_POST['validate_period'], ['5', '15', '60', 'login'])
         ? $_POST['validate_period']
         : false;
+    // The site address is used for absolute links, so it is saved only as a plain http(s) address (or empty)
+    if (isset($_POST['site_url']) && is_string($_POST['site_url'])) {
+        $site_url = parse_site_url($_POST['site_url']);
+        $_POST['site_url'] = $site_url !== null ? $site_url[0] . '://' . $site_url[1] : '';
+    }
 }
 
 /**
@@ -213,7 +220,7 @@ function update_basic_settings(): void
     $settings = ['game_name', 'game_owner', 'game_description', 'paypal',
         'use_timestamps_over_crons', 'validate_on', 'validate_period', 'regcap_on',
         'sendcrys_on', 'sendbank_on', 'ct_refillprice', 'ct_iqpercrys',
-        'ct_moneypercrys', 'willp_item'];
+        'ct_moneypercrys', 'willp_item', 'site_url'];
     foreach ($settings as $k) {
         if (!array_key_exists($k, $_POST) || !is_scalar($_POST[$k])) {
             continue;

@@ -52,7 +52,7 @@ if ($payment_currency != 'USD') {
 $packr = explode('|', $item_name);
 if (count($packr) < 4
     || str_replace('www.', '', $packr[0])
-    != str_replace('www.', '', $_SERVER['HTTP_HOST'])) {
+    != str_replace('www.', '', determine_game_urlbase())) {
     die('');
 }
 if ($packr[1] != 'DP') {

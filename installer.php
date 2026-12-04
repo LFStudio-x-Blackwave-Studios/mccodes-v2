@@ -492,6 +492,15 @@ EOF;
     $db->query(
             "INSERT INTO `settings`
              VALUES(NULL, 'game_description', '{$ins_game_desc}', 'string')");
+    // The address the game was installed at, for absolute links such as the PayPal return
+    // and notify addresses. Staff can change it in Basic Settings.
+    $site_url = parse_site_url(game_url_scheme() . '://' . (string)($_SERVER['HTTP_HOST'] ?? '')
+            . str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/'))));
+    $ins_site_url = $db->escape($site_url !== null ? $site_url[0] . '://' . $site_url[1] : '');
+    $db->query(
+            "UPDATE `settings`
+             SET `conf_value` = '{$ins_site_url}'
+             WHERE `conf_name` = 'site_url'");
     echo '... Done.<br />';
     $path = dirname($_SERVER['SCRIPT_FILENAME']);
     echo "

@@ -1055,6 +1055,7 @@ INSERT INTO `settings` VALUES (NULL, 'use_timestamps_over_crons', '1', 'bool');
 INSERT INTO `settings` VALUES (NULL, 'login_max_ip', '30', 'int');
 INSERT INTO `settings` VALUES (NULL, 'login_max_account', '10', 'int');
 INSERT INTO `settings` VALUES (NULL, 'client_ip_header', '', 'string');
+INSERT INTO `settings` VALUES (NULL, 'site_url', '', 'string');
 
 
 -- --------------------------------------------------------

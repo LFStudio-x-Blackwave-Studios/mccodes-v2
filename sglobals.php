@@ -51,8 +51,6 @@ ob_start();
 require 'lib/basic_error_handler.php';
 set_error_handler('error_php');
 set_exception_handler('error_exception');
-$domain = determine_game_urlbase();
-$game_scheme = game_url_scheme();
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] == 0)
 {
     // A relative address: the Host header a visitor sends never ends up in a redirect
@@ -73,6 +71,8 @@ $db->configure($_CONFIG['hostname'], $_CONFIG['username'],
 $db->connect();
 $c = $db->connection_id;
 $set = get_site_settings();
+// Absolute links use the site_url setting or the server's own name, never the Host header
+[$game_scheme, $domain] = game_site_address();
 if ($set['use_timestamps_over_crons']) {
     define('SILENT_CRONS', true);
     try {
