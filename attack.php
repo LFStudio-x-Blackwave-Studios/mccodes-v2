@@ -206,6 +206,10 @@ if ($_GET['wepid'])
             exit;
         }
     }
+    // A turn can run in a session that didn't start the fight (a second device, or first
+    // turns sent at once), so the fight's running totals may not be there yet
+    $_SESSION['attacklog'] ??= '';
+    $_SESSION['attackdmg'] ??= 0;
     $_SESSION['attacking'] = 1;
     $ir['attacking'] = $odata['userid'];
     $attackstatus_sql =
