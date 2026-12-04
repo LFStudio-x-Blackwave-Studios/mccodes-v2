@@ -7,7 +7,7 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $db, $h;
+global $db, $ir, $h;
 require_once('globals.php');
 if (!isset($_GET['ID']))
 {
@@ -30,6 +30,15 @@ else
     if (!isset($_GET['action']))
     {
         $_GET['action'] = '';
+    }
+    // Applying to a gang is an action, so the explore.php rule applies to it: not while in
+    // jail or hospital (A21). Viewing a gang stays open, as profiles link here too.
+    if (($_GET['action'] === 'apply' || $_GET['action'] === 'applys')
+            && ($ir['jail'] > 0 || $ir['hospital'] > 0))
+    {
+        echo 'This page cannot be accessed while in jail or hospital.';
+        $h->endpage();
+        exit;
     }
     switch ($_GET['action'])
     {
