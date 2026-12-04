@@ -1023,8 +1023,36 @@ function request_csrf_code(string $formid): string
         $tokens = []; // older single-token sessions start fresh
     }
     $tokens[] = ['token' => $token, 'issued' => time()];
+    // Taken out and put back, so the session keeps its forms in the order they were last issued
+    unset($_SESSION["csrf_{$formid}"]);
     $_SESSION["csrf_{$formid}"] = array_slice($tokens, -10);
+    csrf_trim_forms();
     return $token;
+}
+
+/**
+ * Many forms and links have their own form id per player, topic or post (attack_<id>,
+ * forums_delepost_<post>, jailbust_<id>, ...), so without a limit a long session would
+ * keep collecting them. Keep the 100 forms issued most recently and drop the rest,
+ * oldest first. A page with more links than that (a jail holding more than 50 players,
+ * with a Bust and a Bail link each) loses the tokens of its first links.
+ * @return void
+ */
+function csrf_trim_forms(): void
+{
+    $max = 100;
+    $forms = [];
+    foreach (array_keys($_SESSION) as $key)
+    {
+        if (is_string($key) && str_starts_with($key, 'csrf_'))
+        {
+            $forms[] = $key;
+        }
+    }
+    foreach (array_slice($forms, 0, max(0, count($forms) - $max)) as $key)
+    {
+        unset($_SESSION[$key]);
+    }
 }
 
 /**
@@ -1077,7 +1105,14 @@ function verify_csrf_code(string $formid, string $code): bool
             }
             $keep[] = $token;
         }
-        $_SESSION["csrf_{$formid}"] = $keep;
+        if ($keep)
+        {
+            $_SESSION["csrf_{$formid}"] = $keep;
+        }
+        else
+        {
+            unset($_SESSION["csrf_{$formid}"]); // nothing left to check against
+        }
         return $verified;
     }
 }
