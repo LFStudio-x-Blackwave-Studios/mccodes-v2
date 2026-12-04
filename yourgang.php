@@ -1209,10 +1209,43 @@ function gang_staff_wardeclare(): void
         }
         $them = $db->fetch_single($data_q);
         $db->free_result($data_q);
+        // One war between two gangs at a time. The check and the insert run under a lock
+        // named after the pair, so two declarations sent at once can't both pass the check
+        // (gangwars is MyISAM, so there is no transaction to lean on). MySQL drops the lock
+        // when this request's connection closes, whichever way the page ends.
+        $pair = min($gangdata['gangID'], $_POST['gang']) . '_'
+                . max($gangdata['gangID'], $_POST['gang']);
+        $lq = $db->query("SELECT GET_LOCK(CONCAT('mcc_gangwar_', MD5(CONCAT(DATABASE(), '{$pair}'))), 10)");
+        $got_lock = (int) $db->fetch_single($lq);
+        $db->free_result($lq);
+        if ($got_lock !== 1)
+        {
+            echo "The war office is busy. Please try again in a moment.<br />
+            &gt; <a href='yourgang.php?action=staff&amp;act2=declare'>Go back</a>";
+            $h->endpage();
+            exit;
+        }
+        $war_q =
+                $db->query(
+                        "SELECT COUNT(`warID`)
+                         FROM `gangwars`
+                         WHERE (`warDECLARER` = {$gangdata['gangID']} AND `warDECLARED` = {$_POST['gang']})
+                         OR (`warDECLARER` = {$_POST['gang']} AND `warDECLARED` = {$gangdata['gangID']})");
+        $at_war = (int) $db->fetch_single($war_q);
+        $db->free_result($war_q);
+        if ($at_war > 0)
+        {
+            $db->query("DO RELEASE_LOCK(CONCAT('mcc_gangwar_', MD5(CONCAT(DATABASE(), '{$pair}'))))");
+            echo "You are already at war with that gang.<br />
+            &gt; <a href='yourgang.php?action=staff&amp;act2=declare'>Go back</a>";
+            $h->endpage();
+            exit;
+        }
         $db->query(
                 "INSERT INTO `gangwars`
                  VALUES(NULL, {$gangdata['gangID']}, {$_POST['gang']}, "
                         . time() . ')');
+        $db->query("DO RELEASE_LOCK(CONCAT('mcc_gangwar_', MD5(CONCAT(DATABASE(), '{$pair}'))))");
         $event =
                 $db->escape(
                         "<a href='gangs.php?action=view&amp;ID={$gangdata['gangID']}'>"
