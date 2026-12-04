@@ -65,15 +65,21 @@ def _():
 
 @steps("M11 (Fire Cron): staff.php fires a cron only with the form's token")
 def _():
-    n0 = int(one("select count(*) c from logs_cron_runtimes where cron='minute-1'")["c"])
+    # Count manual fires in the staff log: in timestamp mode any page load can also run the minute
+    # cron when one is due, so the runtime log alone can grow without Fire Cron doing anything.
+    fired = lambda: int(one("select count(*) c from stafflog where action='Manually fired cron: minute-1'")["c"])
+    n0 = fired()
     st, b = A.post("staff.php?action=fire-cron", {"cron": "minute-1", "submit": ""})
-    n1 = int(one("select count(*) c from logs_cron_runtimes where cron='minute-1'")["c"])
-    assert n1 == n0 and "cron fired" not in b, f"fired without a token (runtimes {n0}->{n1}): {body(b, 160)}"
+    n1 = fired()
+    assert n1 == n0 and "cron fired" not in b, f"fired without a token (manual fires {n0}->{n1}): {body(b, 160)}"
+    r0 = int(one("select count(*) c from logs_cron_runtimes where cron='minute-1'")["c"])
     st, b = A.submit("staff.php?action=fire-cron", "fire-cron", cron="minute-1", submit=("submit", ""))
     clean(b, "fire-cron")
-    n2 = int(one("select count(*) c from logs_cron_runtimes where cron='minute-1'")["c"])
-    assert "cron fired" in b and n2 == n1 + 1, f"form with token did not fire (runtimes {n1}->{n2}): {body(b, 160)}"
-    return f"tokenless post refused; the form fires (runtimes {n0}->{n1}->{n2})"
+    n2 = fired()
+    r1 = int(one("select count(*) c from logs_cron_runtimes where cron='minute-1'")["c"])
+    assert "cron fired" in b and n2 == n1 + 1 and r1 > r0, \
+        f"form with token did not fire (manual fires {n1}->{n2}, runtimes {r0}->{r1}): {body(b, 160)}"
+    return f"tokenless post refused; the form fires (manual fires {n0}->{n1}->{n2}, runtimes {r0}->{r1})"
 
 
 @steps("M11 (staff notes): staffnotes.php saves only with the profile form's token")

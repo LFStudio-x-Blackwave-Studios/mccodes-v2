@@ -165,8 +165,10 @@ def _():
     free(P1, P2)
     sql(f"update users set maxenergy=12, energy=12, equip_primary=0 where userid={P1}")
     assert not errs, f"request errors: {errs[:2]}"
-    assert energy == 0, f"energy 6 of 12 -> {energy} after {N} first turns at once"
-    return f"energy 6 -> 0 after {N} first turns at once"
+    # One charge takes 6. A 5-minute tick can land during the burst and add a little back, so the check is that
+    # energy never went below zero and was charged (a second charge would need 6 more).
+    assert 0 <= energy < 6, f"energy 6 of 12 -> {energy} after {N} first turns at once"
+    return f"energy 6 -> {energy} after {N} first turns at once"
 
 
 # ---------------------------------------------------------------- preferences.php: signature box
