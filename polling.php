@@ -69,16 +69,36 @@ if ($_POST['choice'] && $_POST['poll'])
         exit;
     }
     $db->free_result($check_q);
-    $ir['voted'][$_POST['poll']] = $_POST['choice'];
-    $ser = $db->escape(serialize($ir['voted']));
     // Record the vote only if the voted list is still what this request read, so two
-    // votes sent at once count once (A25 / B6)
-    $e_before = $db->escape($voted_before);
-    $db->query(
-            "UPDATE `users`
-    		 SET `voted` = '$ser'
-    		 WHERE `userid` = $userid AND `voted` = '$e_before'");
-    if ($db->affected_rows() < 1)
+    // votes sent at once count once (A25 / B6). If the list changed meanwhile, read it
+    // again: a vote in another poll at the same moment is no reason to refuse this one,
+    // only a vote already recorded in this poll is.
+    $recorded = false;
+    for ($try = 0; $try < 3 && empty($ir['voted'][$_POST['poll']]); $try++)
+    {
+        $ir['voted'][$_POST['poll']] = $_POST['choice'];
+        $ser = $db->escape(serialize($ir['voted']));
+        $e_before = $db->escape($voted_before);
+        $db->query(
+                "UPDATE `users`
+        		 SET `voted` = '$ser'
+        		 WHERE `userid` = $userid AND `voted` = '$e_before'");
+        if ($db->affected_rows() > 0)
+        {
+            $recorded = true;
+            break;
+        }
+        $vq = $db->query("SELECT `voted` FROM `users` WHERE `userid` = $userid");
+        $voted_before = (string) $db->fetch_single($vq);
+        $db->free_result($vq);
+        $ir['voted'] = ($voted_before !== '')
+                ? unserialize($voted_before, ['allowed_classes' => false]) : [];
+        if (!is_array($ir['voted']))
+        {
+            $ir['voted'] = [];
+        }
+    }
+    if (!$recorded)
     {
         echo "You've already voted in this poll.<br />
 		&gt; <a href='polling.php'>Back</a>";
