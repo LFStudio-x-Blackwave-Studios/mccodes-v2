@@ -64,12 +64,17 @@ else
         {
             echo 'Not enough crystals to send.';
         }
-        else
-        {
-            $db->query(
+        // Take it only if the balance still covers it (M10), then credit
+        elseif (!$db->query(
                     "UPDATE `users`
                      SET `crystals` = `crystals` - {$_POST['crystals']}
-                     WHERE `userid` = $userid");
+                     WHERE `userid` = $userid AND `crystals` >= {$_POST['crystals']}")
+                || $db->affected_rows() < 1)
+        {
+            echo 'Not enough crystals to send.';
+        }
+        else
+        {
             $db->query(
                     "UPDATE `users`
                      SET `crystals` = `crystals` + {$_POST['crystals']}

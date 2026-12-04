@@ -1,0 +1,2 @@
+# Not for the web: the game reads these files on the server only.
+Require all denied

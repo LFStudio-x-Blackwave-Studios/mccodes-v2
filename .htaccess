@@ -1,0 +1,18 @@
+# Files that ship with the game but are not pages are kept off the web (Apache 2.4).
+# The installer reads dbdata.sql from disk, which this does not affect.
+# upgrade/, dev/ and docs/ each have their own .htaccess that denies the whole folder.
+# On nginx, add the equivalent rules to the server block (see docs/security-fixes/gameplay.md).
+
+# Schema dump, docs, logs and notes
+<FilesMatch "(?i)\.(sql|md|log)$">
+    Require all denied
+</FilesMatch>
+
+<Files "docker-compose.yml">
+    Require all denied
+</Files>
+
+# A git checkout used as the web root
+<If "%{REQUEST_URI} =~ m#/\.git(/|$)#">
+    Require all denied
+</If>

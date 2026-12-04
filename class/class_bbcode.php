@@ -37,9 +37,12 @@ class bbcode
         $this->engine->adv_bbcode_tag('item', 'li');
         $this->engine->adv_option_tag('font', 'font', 'face');
         $this->engine->adv_option_tag('size', 'font', 'size');
-        $this->engine->adv_option_tag('url', 'a', 'href');
+        // [url] and [style] go through checks (M6): http(s) links only, text styling only
+        $this->engine->cust_tag_with_callback('/\[url=(.+?)\](.+?)\[\/url\]/',
+            'bbcode_engine::url_tag');
         $this->engine->adv_option_tag('color', 'font', 'color');
-        $this->engine->adv_option_tag('style', 'span', 'style');
+        $this->engine->cust_tag_with_callback('/\[style=(.+?)\](.+?)\[\/style\]/',
+            'bbcode_engine::style_tag');
         $this->engine->cust_tag('/\(c\)/', '&copy;');
         $this->engine->cust_tag('/\(tm\)/', '&#153;');
         $this->engine->cust_tag('/\(r\)/', '&reg;');

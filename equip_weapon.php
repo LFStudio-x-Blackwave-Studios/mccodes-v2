@@ -41,6 +41,14 @@ if (!$r['weapon'])
 }
 if (isset($_POST['type']))
 {
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('equip_weapon_' . $_GET['ID'], $_POST['verf']))
+    {
+        echo "This action has been blocked for your security.<br />
+&gt; <a href='equip_weapon.php?ID={$_GET['ID']}'>Try again</a>";
+        $h->endpage();
+        exit;
+    }
     if (!in_array($_POST['type'], ['equip_primary', 'equip_secondary'],
             true))
     {
@@ -63,6 +71,7 @@ else
 {
     echo "<h3>Equip Weapon</h3><hr />
 <form action='equip_weapon.php?ID={$_GET['ID']}' method='post'>
+" . request_csrf_html('equip_weapon_' . $_GET['ID']) . "
 Please choose the slot to equip {$r['itmname']} to,
  if there is already a weapon in that slot,
  it will be removed back to your inventory.<br />

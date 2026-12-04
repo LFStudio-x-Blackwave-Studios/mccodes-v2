@@ -1280,6 +1280,33 @@ function is_ajax(): bool
 }
 
 /**
+ * getimagesize() for a remote https image, fetched from the public address
+ * that remote_url_public_ip() checked, without following redirects, so a
+ * host can't switch to a private address between the check and the fetch.
+ */
+function remote_image_size(string $url): array|false
+{
+    $ip = remote_url_public_ip($url);
+    if ($ip === null)
+    {
+        return false;
+    }
+    $parts = parse_url($url);
+    if (empty($parts['host']))
+    {
+        return false;
+    }
+    $path = ($parts['path'] ?? '/') . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    $target = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+    $ctx = stream_context_create([
+            'http' => ['header' => 'Host: ' . $parts['host'], 'follow_location' => 0,
+                    'max_redirects' => 1, 'timeout' => 5, 'ignore_errors' => false],
+            'ssl' => ['peer_name' => $parts['host'], 'SNI_enabled' => true]]);
+    $data = @file_get_contents("https://{$target}{$path}", false, $ctx, 0, 2097152);
+    return is_string($data) ? @getimagesizefromstring($data) : false;
+}
+
+/**
  * Get the file size in bytes of a remote file, if we can.
  *
  * @param string $url	The url to the file
@@ -1287,7 +1314,6 @@ function is_ajax(): bool
  * @return int			The file's size in bytes, or 0 if we could
  * 						not determine its size.
  */
-
 function get_filesize_remote(string $url): int
 {
     // Retrieve headers
@@ -1295,21 +1321,18 @@ function get_filesize_remote(string $url): int
     {
         return 0; // no file
     }
-    $is_ssl = false;
-    /** @noinspection HttpUrlsUsage */
-    if (str_starts_with($url, 'http://'))
-    {
-        $port = 80;
-    }
-    elseif (str_starts_with($url, 'https://') && extension_loaded('openssl'))
-    {
-        $port = 443;
-        $is_ssl = true;
-    }
-    else
+    // https only, and only to a public address (no private, loopback,
+    // link-local or reserved hosts), on the standard port
+    if (!str_starts_with($url, 'https://') || !extension_loaded('openssl'))
     {
         return 0; // bad protocol
     }
+    $ip = remote_url_public_ip($url);
+    if ($ip === null)
+    {
+        return 0;
+    }
+    $port = 443;
     // Break up url
     $url_parts = explode('/', $url);
     $host = $url_parts[2];
@@ -1317,27 +1340,32 @@ function get_filesize_remote(string $url): int
     unset($url_parts[1]);
     unset($url_parts[0]);
     $path = '/' . implode('/', $url_parts);
-    if (str_contains($host, ':'))
+    if (str_contains($host, ':') && !str_starts_with($host, '['))
     {
         $host_parts = explode(':', $host);
-        if (count($host_parts) == 2 && ctype_digit($host_parts[1]))
+        if (count($host_parts) == 2 && $host_parts[1] === '443')
         {
-            $port = (int) $host_parts[1];
             $host = $host_parts[0];
         }
         else
         {
-            return 0; // malformed host
+            return 0; // malformed host or another port
         }
     }
+    $path = str_replace(["\r", "\n", ' '], ['', '', '%20'], $path);
     $request =
             "HEAD {$path} HTTP/1.1\r\n" . "Host: {$host}\r\n"
                     . "Connection: Close\r\n\r\n";
-    $fh = fsockopen(($is_ssl ? 'ssl://' : '') . $host, $port);
+    // Connect to the address that was checked, not a fresh lookup of the name
+    $ctx = stream_context_create(['ssl' => ['peer_name' => trim($host, '[]'), 'SNI_enabled' => true]]);
+    $target = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+    $fh = @stream_socket_client("ssl://{$target}:{$port}", $errno, $errstr, 10,
+            STREAM_CLIENT_CONNECT, $ctx);
     if ($fh === false)
     {
         return 0;
     }
+    stream_set_timeout($fh, 10);
     fwrite($fh, $request);
     $headers = [];
     $total_loaded = 0;
@@ -1369,6 +1397,61 @@ function get_filesize_remote(string $url): int
         return 0;
     }
     return (int) $headers['content-length'];
+}
+
+/**
+ * Server-side fetch guard: the URL must be https and its host must resolve only
+ * to public addresses (not private, loopback, link-local or reserved), so a
+ * player-supplied image URL can't make the server reach its own network.
+ *
+ * @param string $url The URL a player supplied
+ *
+ * @return string|null The checked address to connect to, or null to refuse.
+ */
+function remote_url_public_ip(string $url): ?string
+{
+    $parts = parse_url($url);
+    if (!is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host']) || isset($parts['user']) || isset($parts['pass'])
+            || (isset($parts['port']) && (int) $parts['port'] !== 443))
+    {
+        return null;
+    }
+    $host = trim($parts['host'], '[]');
+    if (filter_var($host, FILTER_VALIDATE_IP))
+    {
+        $ips = [$host];
+    }
+    else
+    {
+        if (!preg_match('/^[a-z0-9.-]+$/i', $host) || ctype_digit(str_replace('.', '', $host)))
+        {
+            return null; // odd spellings of addresses (decimal, octal) are refused
+        }
+        $ips = gethostbynamel($host);
+        if (!is_array($ips) || !$ips)
+        {
+            return null;
+        }
+    }
+    $flags = FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE;
+    if (defined('FILTER_FLAG_GLOBAL_RANGE'))
+    {
+        $flags |= FILTER_FLAG_GLOBAL_RANGE;
+    }
+    foreach ($ips as $ip)
+    {
+        // IPv4-mapped IPv6 (::ffff:10.0.0.1) is refused outright
+        if (str_contains($ip, '.') && str_contains($ip, ':'))
+        {
+            return null;
+        }
+        if (!filter_var($ip, FILTER_VALIDATE_IP, $flags))
+        {
+            return null;
+        }
+    }
+    return $ips[0];
 }
 
 /**

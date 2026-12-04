@@ -20,6 +20,16 @@ if (!isset($_GET['action']))
 {
     $_GET['action'] = '';
 }
+// Changes need a token (M11): the add and comment forms post one, Remove links carry one
+$list_verf = $_POST['verf'] ?? ($_GET['verf'] ?? null);
+if (($_GET['action'] === 'remove' || $_SERVER['REQUEST_METHOD'] === 'POST')
+        && (!is_string($list_verf) || !verify_csrf_code('blacklist', $list_verf)))
+{
+    echo "This action has been blocked for your security.<br />
+&gt; <a href='blacklist.php'>Back</a>";
+    $h->endpage();
+    exit;
+}
 switch ($_GET['action'])
 {
 case 'add':
@@ -84,6 +94,7 @@ Most hated: [";
                     LEFT JOIN `users` AS `u` ON `bl`.`bl_ADDED` = `u`.`userid`
                     WHERE `bl`.`bl_ADDER` = $userid
                     ORDER BY `u`.`username` ASC");
+    $remove_code = request_csrf_code('blacklist');
     while ($r = $db->fetch_row($q))
     {
         $on =
@@ -107,7 +118,7 @@ Most hated: [";
 	<td><a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a> $d</td>
 	<td><a href='mailbox.php?action=compose&ID={$r['userid']}'>Mail</a></td>
 	<td><a href='attack.php?ID={$r['userid']}'>Attack</a></td>
-	<td><a href='blacklist.php?action=remove&b={$r['bl_ID']}'>Remove</a></td>
+	<td><a href='blacklist.php?action=remove&amp;b={$r['bl_ID']}&amp;verf={$remove_code}'>Remove</a></td>
 	<td>" . strip_tags($r['bl_COMMENT'])
                 . "</td> <td><a href='blacklist.php?action=ccomment&b={$r['bl_ID']}'>Change</a></td>
 	<td>$on</td>
@@ -175,6 +186,7 @@ function add_enemy(): void
         echo "
 Adding an enemy!
 <form action='blacklist.php?action=add' method='post'>
+    " . request_csrf_html('blacklist') . "
 	Enemy's ID: <input type='text' name='ID' value='{$_GET['ID']}' /><br />
 	Comment (optional): <br />
 	<textarea name='comment' rows='7' cols='40'></textarea><br />
@@ -271,6 +283,7 @@ Invalid enemy.<br />
             echo "
 Changing a comment.
 <form action='blacklist.php?action=ccomment' method='post'>
+    " . request_csrf_html('blacklist') . "
 		<input type='hidden' name='b' value='{$_GET['b']}' /><br />
 		Comment: <br />
 		<textarea rows='7' cols='40' name='comment'>$comment</textarea><br />

@@ -176,10 +176,21 @@ function itemm_remove(): void
         exit;
     }
     $r = $db->fetch_row($q);
+    // Claim the listing first, so two requests can't both return the items (M10)
+    $db->query("DELETE FROM `itemmarket`
+    			WHERE `imID` = {$_GET['ID']} AND `imADDER` = $userid
+    			AND `imQTY` = {$r['imQTY']}");
+    if ($db->affected_rows() < 1)
+    {
+        echo "Error, either this item does not exist, or you are not the owner.
+			<br />
+			&gt; <a href='itemmarket.php'>Back</a>
+			";
+        $h->endpage();
+        exit;
+    }
     item_add($userid, (int) $r['imITEM'], $r['imQTY']);
     $i = ($db->insert_id()) ? $db->insert_id() : 99999;
-    $db->query("DELETE FROM `itemmarket`
-    			WHERE `imID` = {$_GET['ID']}");
     $imr_log =
             $db->escape(
                     "{$ir['username']} removed {$r['itmname']} x {$r['imQTY']}"
@@ -314,27 +325,15 @@ function item_buy(): void
             $h->endpage();
             exit;
         }
+        // M10: pay only if the funds are still there, then claim the items only if
+        // they are still listed; refund if they are not (MyISAM: no transactions)
+        if (!im_claim($curr, $final_price, (int) $_GET['ID'], (int) $_POST['QTY'], (int) $r['imQTY']))
+        {
+            $h->endpage();
+            exit;
+        }
         item_add($userid, (int) $r['imITEM'], $_POST['QTY']);
         $i = ($db->insert_id()) ? $db->insert_id() : 99999;
-        if ($_POST['QTY'] == $r['imQTY'])
-        {
-            $db->query(
-                    "DELETE FROM `itemmarket`
-            			WHERE `imID` = {$_GET['ID']}");
-        }
-        elseif ($_POST['QTY'] < $r['imQTY'])
-        {
-            $db->query(
-                    'UPDATE `itemmarket`
-                     SET `imQTY` = `imQTY` - ' . $_POST['QTY']
-                            . '
-                     WHERE `imID` = ' . $_GET['ID']);
-        }
-
-        $db->query(
-                "UPDATE `users`
-                SET `$curr` = `$curr` - {$final_price}
-                WHERE `userid` = $userid");
         $db->query(
                 "UPDATE `users`
                 SET `$curr` = `$curr` + {$final_price}
@@ -565,6 +564,53 @@ function item_gift2(): void
 }
 
 /**
+ * Takes the price from the buyer and the items from the listing, each only if
+ * still there (M10). Refunds the buyer if the listing went first. Prints the
+ * error and returns false if the purchase can't go ahead.
+ * @param string $currency
+ * @param int $price
+ * @param int $listing
+ * @param int $qty
+ * @param int $listed_qty
+ * @return bool
+ */
+function im_claim(string $currency, int $price, int $listing, int $qty, int $listed_qty): bool
+{
+    global $db, $userid;
+    $db->query("UPDATE `users` SET `$currency` = `$currency` - {$price}
+                WHERE `userid` = $userid AND `$currency` >= {$price}");
+    if ($db->affected_rows() < 1)
+    {
+        echo '
+		Error, you do not have the funds to buy this item.
+		<br />
+		&gt; <a href="itemmarket.php">Back</a>
+		';
+        return false;
+    }
+    if ($qty >= $listed_qty)
+    {
+        $db->query("DELETE FROM `itemmarket` WHERE `imID` = {$listing} AND `imQTY` = {$qty}");
+    }
+    else
+    {
+        $db->query("UPDATE `itemmarket` SET `imQTY` = `imQTY` - {$qty}
+                    WHERE `imID` = {$listing} AND `imQTY` > {$qty}");
+    }
+    if ($db->affected_rows() < 1)
+    {
+        $db->query("UPDATE `users` SET `$currency` = `$currency` + {$price} WHERE `userid` = $userid");
+        echo '
+		Error, either this item does not exist, or it has already been bought.
+		<br />
+		&gt; <a href="itemmarket.php">Back</a>
+		';
+        return false;
+    }
+    return true;
+}
+
+/**
  * @param array $data
  * @param string $currency
  * @param int $final_price
@@ -573,14 +619,12 @@ function item_gift2(): void
 function send_gift(array $data, string $currency, int $final_price): void
 {
     global $db, $ir, $userid;
+    if (!im_claim($currency, $final_price, (int) $_POST['ID'], (int) $_POST['QTY'], (int) $data['imQTY']))
+    {
+        return;
+    }
     item_add($_POST['user'], (int) $data['imITEM'], $_POST['QTY']);
     $i = ($db->insert_id()) ? $db->insert_id() : 99999;
-    if ($_POST['QTY'] == $data['imQTY']) {
-        $db->query("DELETE FROM `itemmarket` WHERE `imID` = {$_POST['ID']}");
-    } elseif ($_POST['QTY'] < $data['imQTY']) {
-        $db->query('UPDATE `itemmarket` SET `imQTY` = `imQTY` - ' . $_POST['QTY'] . ' WHERE `imID` = ' . $_POST['ID']);
-    }
-    $db->query("UPDATE `users` SET `$currency` = `$currency` - {$final_price} WHERE `userid`= $userid");
     $db->query("UPDATE `users` SET `$currency` = `$currency` + {$final_price} WHERE `userid` = {$data['imADDER']}");
     $my_name = '<a href="viewuser.php?u='.$userid.'">'.$ir['username'].'</a>';
     $cost = $currency === 'money' ? money_formatter($final_price) : number_format($final_price);

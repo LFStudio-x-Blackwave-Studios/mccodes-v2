@@ -20,6 +20,16 @@ if (!isset($_GET['action']))
 {
     $_GET['action'] = '';
 }
+// Changes need a token (M11): the add and comment forms post one, Remove links carry one
+$list_verf = $_POST['verf'] ?? ($_GET['verf'] ?? null);
+if (($_GET['action'] === 'remove' || $_SERVER['REQUEST_METHOD'] === 'POST')
+        && (!is_string($list_verf) || !verify_csrf_code('friendslist', $list_verf)))
+{
+    echo "This action has been blocked for your security.<br />
+&gt; <a href='friendslist.php'>Back</a>";
+    $h->endpage();
+    exit;
+}
 switch ($_GET['action'])
 {
 case 'add':
@@ -87,6 +97,7 @@ Most hated: [";
                      LEFT JOIN `users` AS `u` ON `fl`.`fl_ADDED` = `u`.`userid`
                      WHERE `fl`.`fl_ADDER` = $userid
                      ORDER BY `u`.`username` ASC");
+    $remove_code = request_csrf_code('friendslist');
     while ($r = $db->fetch_row($q))
     {
         $on =
@@ -112,7 +123,7 @@ Most hated: [";
 			<td><a href='viewuser.php?u={$r['userid']}'>{$r['username']}</a> $d</td>
 			<td><a href='mailbox.php?action=compose&amp;ID={$r['userid']}'>Mail</a></td>
 			<td><a href='attack.php?ID={$r['userid']}'>Attack</a></td>
-			<td><a href='friendslist.php?action=remove&amp;f={$r['fl_ID']}'>Remove</a></td>
+			<td><a href='friendslist.php?action=remove&amp;f={$r['fl_ID']}&amp;verf={$remove_code}'>Remove</a></td>
 			<td>" . strip_tags($r['fl_COMMENT'])
                 . "</td>
             <td><a href='friendslist.php?action=ccomment&f={$r['fl_ID']}'>Change</a></td>
@@ -188,6 +199,7 @@ function add_friend(): void
         echo "
 Adding an friend!
 <form action='friendslist.php?action=add' method='post'>
+    " . request_csrf_html('friendslist') . "
 	Friend's ID: <input type='text' name='ID' value='{$_GET['ID']}' /><br />
 	Comment (optional): <br />
 	<textarea name='comment' rows='7' cols='40'></textarea><br />
@@ -309,6 +321,7 @@ Invalid friend.<br />
             echo "
 Changing a comment.
 <form action='friendslist.php?action=ccomment' method='post'>
+    " . request_csrf_html('friendslist') . "
 		<input type='hidden' name='f' value='{$_GET['f']}' /><br />
 		Comment: <br />
 		<textarea rows='7' cols='40' name='comment'>$comment</textarea><br />

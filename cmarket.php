@@ -58,6 +58,7 @@ function cmarket_index(): void
               LEFT JOIN `users` AS `u` ON `u`.`userid` = `cm`.`cmADDER`
               ORDER BY (`cmPRICE`/`cmQTY`) ASC';
     $q = $db->query($sql);
+    $remove_code = request_csrf_code('cmarket_remove');
 
     while ($r = $db->fetch_row($q))
     {
@@ -65,8 +66,8 @@ function cmarket_index(): void
         if ($r['cmADDER'] == $userid)
         {
             $link =
-                    '<a href="cmarket.php?action=remove&ID=' . $r['cmID']
-                            . '">Remove</a>';
+                    '<a href="cmarket.php?action=remove&amp;ID=' . $r['cmID']
+                            . '&amp;verf=' . $remove_code . '">Remove</a>';
         }
         else
         {
@@ -109,6 +110,13 @@ function crystal_remove(): void
         $h->endpage();
         exit;
     }
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('cmarket_remove', $_GET['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />&gt; <a href="cmarket.php">Try again</a>';
+        $h->endpage();
+        exit;
+    }
     $q =
             $db->query(
                     'SELECT `cmQTY` FROM `crystalmarket` WHERE `cmID` = '
@@ -123,10 +131,20 @@ function crystal_remove(): void
     }
     $r = $db->fetch_row($q);
     $db->free_result($q);
+    // Claim the listing first, so a second request can't return it twice (M10)
+    $db->query('DELETE FROM `crystalmarket` WHERE `cmID` = ' . $_GET['ID']
+            . ' AND `cmADDER` = ' . $userid . ' AND `cmQTY` = ' . $r['cmQTY']);
+    if ($db->affected_rows() < 1)
+    {
+        echo "Error, either these crystals do not exist, or you are not the owner.
+	<br />
+	<a href='cmarket.php'>&gt; Back</a>";
+        $h->endpage();
+        exit;
+    }
     $db->query(
             'UPDATE `users` SET `crystals` = `crystals` + ' . $r['cmQTY']
                     . ' WHERE `userid` = ' . $userid);
-    $db->query('DELETE FROM `crystalmarket` WHERE `cmID` = ' . $_GET['ID']);
     echo "
 	Crystals removed from market!
 	<br />
@@ -168,6 +186,15 @@ function crystal_buy(): void
     $_POST['QTY'] =
             (isset($_POST['QTY']) && is_numeric($_POST['QTY']))
                     ? abs(intval($_POST['QTY'])) : '';
+    if ($_GET['ID'] > 0 && $_POST['QTY']
+            && (!isset($_POST['verf']) || !is_string($_POST['verf'])
+                || !verify_csrf_code('cmarket_buy_' . $_GET['ID'], $_POST['verf'])))
+    {
+        echo 'This action has been blocked for your security.<br />&gt; <a href="cmarket.php?action=buy&amp;ID='
+                . $_GET['ID'] . '">Try again</a>';
+        $h->endpage();
+        exit;
+    }
     if ($_GET['ID'] > 0 && $_POST['QTY'])
     {
         $cprice = $r['cmPRICE'] * $_POST['QTY'];
@@ -191,22 +218,51 @@ function crystal_buy(): void
             $h->endpage();
             exit;
         }
+        // M10: take the money only if it is still there, then claim the crystals
+        // from the listing only if they are still there; refund if they are not.
+        // The tables are MyISAM, so each step is a single conditional statement.
         $db->query(
-                'UPDATE `users` SET `crystals` = `crystals` + '
-                        . $_POST['QTY'] . ', `money` = `money` - ' . $cprice
-                        . ' WHERE `userid` = ' . $userid);
+                'UPDATE `users` SET `money` = `money` - ' . $cprice
+                        . ' WHERE `userid` = ' . $userid . ' AND `money` >= ' . $cprice);
+        if ($db->affected_rows() < 1)
+        {
+            echo '
+	Error, you do not have the funds to buy these crystals.
+	<br />
+	<a href="cmarket.php">&gt; Back</a>
+	';
+            $h->endpage();
+            exit;
+        }
         if ($_POST['QTY'] < $r['cmQTY'])
         {
             $db->query(
                     'UPDATE `crystalmarket` SET `cmQTY` = `cmQTY` - '
-                            . $_POST['QTY'] . ' WHERE `cmID` = ' . $_GET['ID']);
+                            . $_POST['QTY'] . ' WHERE `cmID` = ' . $_GET['ID']
+                            . ' AND `cmQTY` > ' . $_POST['QTY']);
         }
-        elseif ($_POST['QTY'] == $r['cmQTY'])
+        else
         {
             $db->query(
                     'DELETE FROM `crystalmarket` WHERE `cmID` = '
-                            . $_GET['ID']);
+                            . $_GET['ID'] . ' AND `cmQTY` = ' . $_POST['QTY']);
         }
+        if ($db->affected_rows() < 1)
+        {
+            $db->query(
+                    'UPDATE `users` SET `money` = `money` + ' . $cprice
+                            . ' WHERE `userid` = ' . $userid);
+            echo '
+	Error, either these crystals do not exist, or they have already been bought.
+	<br />
+	<a href="cmarket.php">&gt; Back</a>
+	';
+            $h->endpage();
+            exit;
+        }
+        $db->query(
+                'UPDATE `users` SET `crystals` = `crystals` + '
+                        . $_POST['QTY'] . ' WHERE `userid` = ' . $userid);
         $db->query(
                 'UPDATE `users` SET `money` = `money` + ' . $cprice
                         . ' WHERE `userid` = ' . $r['cmADDER']);
@@ -231,8 +287,9 @@ There is <b>{$r['cmQTY']}</b> available to buy.
 <br />
      ";
         echo '
- <form action="cmarket.php?action=buy&ID=' . $_GET['ID']
+ <form action="cmarket.php?action=buy&amp;ID=' . $_GET['ID']
                 . '" method="post">
+ ' . request_csrf_html('cmarket_buy_' . $_GET['ID']) . '
  Quantity: <input type="text" name="QTY" value="" />
  <br />
  <input type="submit"  value="Buy">
@@ -257,7 +314,25 @@ function crystal_add(): void
                     ? abs(intval($_POST['price'])) : '';
     if (!empty($_POST['amnt']) && !empty($_POST['price']))
     {
+        if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+                || !verify_csrf_code('cmarket_add', $_POST['verf']))
+        {
+            echo 'This action has been blocked for your security.<br />&gt; <a href="cmarket.php?action=add">Try again</a>';
+            $h->endpage();
+            exit;
+        }
         if ($_POST['amnt'] > $ir['crystals'])
+        {
+            echo 'You are trying to add more crystals to the market than you have.';
+            $h->endpage();
+            exit;
+        }
+        // Take the crystals first, only if they are still there (M10)
+        $db->query(
+                'UPDATE `users` SET `crystals` = `crystals` - '
+                        . $_POST['amnt'] . ' WHERE userid = ' . $userid
+                        . ' AND `crystals` >= ' . $_POST['amnt']);
+        if ($db->affected_rows() < 1)
         {
             echo 'You are trying to add more crystals to the market than you have.';
             $h->endpage();
@@ -288,9 +363,6 @@ function crystal_add(): void
                             . $_POST['amnt'] . ', ' . $userid . ', ' . $tp
                             . ')');
         }
-        $db->query(
-                'UPDATE `users` SET `crystals` = `crystals` - '
-                        . $_POST['amnt'] . ' WHERE userid = ' . $userid);
         echo '
 	Crystals added to market!
 	<br />
@@ -302,6 +374,7 @@ function crystal_add(): void
         echo '
 
 	<form action="cmarket.php?action=add" method="post">
+	' . request_csrf_html('cmarket_add') . '
 	<table width="35%" align="center" style="border:0px; border-style:solid; border-color:#262626; padding-bottom: 1px;padding-top: 1px;padding-right: 1px;padding-left: 1px;" cellspacing="1">
 	<tr>
 	<td>Crystals:</td> <td><input type="text" name="amnt" value="'

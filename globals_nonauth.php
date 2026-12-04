@@ -23,6 +23,7 @@ if (!isset($_SESSION['started']))
 ob_start();
 require 'lib/basic_error_handler.php';
 set_error_handler('error_php');
+set_exception_handler('error_exception');
 global $_CONFIG;
 include 'config.php';
 const MONO_ON = 1;

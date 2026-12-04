@@ -128,6 +128,21 @@ echo '
 $_GET['wepid'] =
         (isset($_GET['wepid']) && is_numeric($_GET['wepid']))
                 ? abs(intval($_GET['wepid'])) : '';
+// Each turn is a link, so it carries a token (M11). A turn without a valid one
+// is not played: mid-fight the player just picks a weapon again.
+$attack_retry = false;
+if ($_GET['wepid']
+        && (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('attack', $_GET['verf'])))
+{
+    echo 'That attack link has expired. Choose your weapon again.<br />';
+    $attack_retry = !empty($_SESSION['attacking']) || $ir['attacking'];
+    $_GET['wepid'] = '';
+    if (isset($_GET['nextstep']) && is_numeric($_GET['nextstep']))
+    {
+        $_GET['nextstep'] = max(0, (int) $_GET['nextstep'] - 2);
+    }
+}
 if ($_GET['wepid'])
 {
     $_GET['nextstep'] =
@@ -360,6 +375,10 @@ SQL;
         }
     }
 }
+elseif ($attack_retry)
+{
+    // Fight already under way: fall through to the weapon links below
+}
 elseif ($odata['hp'] < 5)
 {
     echo 'You can only attack those who have health.<br />&gt; <a href="index.php">Go Home</a>';
@@ -408,6 +427,7 @@ else
    ';
     if ($db->num_rows($mw) > 0)
     {
+        $attack_code = request_csrf_code('attack');
         while ($r = $db->fetch_row($mw))
         {
             if (!isset($_GET['nextstep']))
@@ -426,7 +446,7 @@ else
             {
                 echo '<b>Secondary Weapon:</b> ';
             }
-            echo "<a href='attack.php?nextstep=$ns&amp;ID={$_GET['ID']}&amp;wepid={$r['itmid']}'>{$r['itmname']}</a><br />";
+            echo "<a href='attack.php?nextstep=$ns&amp;ID={$_GET['ID']}&amp;wepid={$r['itmid']}&amp;verf={$attack_code}'>{$r['itmname']}</a><br />";
         }
     }
     else

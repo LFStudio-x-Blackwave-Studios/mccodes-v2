@@ -21,6 +21,11 @@ if ($ir['course'] > 0)
     $db->free_result($cd);
     echo "You are currently doing the {$coud['crNAME']}, you have
           {$ir['cdays']} days remaining.";
+} elseif (isset($_GET['cstart'])
+        && (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('education', $_GET['verf']))) {
+    echo "This action has been blocked for your security.<br />
+&gt; <a href='education.php'>Back to the course list</a>";
 } elseif (isset($_GET['cstart'])) {
     $_GET['cstart'] = abs((int)$_GET['cstart']);
     //Verify.
@@ -57,7 +62,13 @@ if ($ir['course'] > 0)
                      SET `course` = {$_GET['cstart']},
                      `cdays` = {$coud['crDAYS']},
                      `money` = `money` - {$coud['crCOST']}
-                     WHERE `userid` = $userid");
+                     WHERE `userid` = $userid AND `money` >= {$coud['crCOST']} AND `course` = 0");
+        if ($db->affected_rows() < 1)
+        {
+            echo "You don't have enough money to start this course.";
+            $h->endpage();
+            exit;
+        }
         echo "You have started the {$coud['crNAME']},
                   it will take {$coud['crDAYS']} days to complete.";
     }
@@ -68,6 +79,7 @@ if ($ir['course'] > 0)
         $db->query(
             'SELECT `crID`, `crNAME`, `crDESC`, `crCOST`
         				 FROM `courses`');
+    $course_code = request_csrf_code('education');
     echo "<table width='75%' cellspacing='1' class='table'>
         		<tr style='background:gray;'>
         			<th>Course</th>
@@ -85,7 +97,7 @@ if ($ir['course'] > 0)
         if ($db->fetch_single($cdo) > 0) {
             $do = '<i>Done</i>';
         } else {
-            $do = "<a href='education.php?cstart={$r['crID']}'>Take</a>";
+            $do = "<a href='education.php?cstart={$r['crID']}&amp;verf={$course_code}'>Take</a>";
         }
         $db->free_result($cdo);
         echo "<tr>

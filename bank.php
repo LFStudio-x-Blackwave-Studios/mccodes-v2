@@ -35,13 +35,24 @@ if ($ir['bankmoney'] > -1)
     }
 
 } elseif (isset($_GET['buy'])) {
-    if ($ir['money'] >= $bank_cost) {
-        echo 'Congratulations, you bought a bank account for '
-            . money_formatter($bank_cost)
-            . "!<br />
-<a href='bank.php'>Start using my account</a>";
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('bank_buy', $_GET['verf'])) {
+        echo "This action has been blocked for your security.<br />
+<a href='bank.php?buy&amp;verf=" . request_csrf_code('bank_buy') . "'>&gt; Yes, sign me up!</a>";
+    } elseif ($ir['money'] >= $bank_cost) {
+        // Take the cost only if the money is still there and no account exists yet
         $db->query(
-            "UPDATE `users` SET `money` = `money` - {$bank_cost}, `bankmoney` = 0 WHERE `userid` = $userid");
+            "UPDATE `users` SET `money` = `money` - {$bank_cost}, `bankmoney` = 0
+             WHERE `userid` = $userid AND `money` >= {$bank_cost} AND `bankmoney` < 0");
+        if ($db->affected_rows() > 0) {
+            echo 'Congratulations, you bought a bank account for '
+                . money_formatter($bank_cost)
+                . "!<br />
+<a href='bank.php'>Start using my account</a>";
+        } else {
+            echo "You do not have enough money to open an account.
+<a href='explore.php'>Back to town...</a>";
+        }
     } else {
         echo "You do not have enough money to open an account.
 <a href='explore.php'>Back to town...</a>";
@@ -49,7 +60,7 @@ if ($ir['bankmoney'] > -1)
 } else {
     echo 'Open a bank account today, just ' . money_formatter($bank_cost)
         . "!<br />
-<a href='bank.php?buy'>&gt; Yes, sign me up!</a>";
+<a href='bank.php?buy&amp;verf=" . request_csrf_code('bank_buy') . "'>&gt; Yes, sign me up!</a>";
 }
 
 /**
@@ -65,10 +76,12 @@ At the end of each day, your bank balance will go up by 2%.<br />
 It will cost you {$bank_feepercent}% of the money you deposit, rounded up. The maximum fee is "
             . money_formatter($bank_maxfee)
             . ".<form action='bank.php?action=deposit' method='post'>
+" . request_csrf_html('bank_deposit') . "
 Amount: <input type='text' name='deposit' value='{$ir['money']}' /><br />
 <input type='submit' value='Deposit' /></form></td> <td>
 <b>Withdraw Money</b><br />
 There is no fee on withdrawals.<form action='bank.php?action=withdraw' method='post'>
+" . request_csrf_html('bank_withdraw') . "
 Amount: <input type='text' name='withdraw' value='{$ir['bankmoney']}' /><br />
 <input type='submit' value='Withdraw' /></form></td> </tr> </table>";
 }
@@ -79,8 +92,14 @@ Amount: <input type='text' name='withdraw' value='{$ir['bankmoney']}' /><br />
 function deposit(): void
 {
     global $db, $ir, $userid, $bank_maxfee, $bank_feepercent;
-    $_POST['deposit'] = abs((int) $_POST['deposit']);
-    if ($_POST['deposit'] > $ir['money'])
+    $_POST['deposit'] = abs((int) ($_POST['deposit'] ?? 0));
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('bank_deposit', $_POST['verf']))
+    {
+        echo "This action has been blocked for your security.<br />
+<a href='bank.php'>&gt; Try again</a>";
+    }
+    elseif ($_POST['deposit'] > $ir['money'])
     {
         echo 'You do not have enough money to deposit this amount.';
     }
@@ -92,10 +111,17 @@ function deposit(): void
             $fee = $bank_maxfee;
         }
         $gain = $_POST['deposit'] - $fee;
-        $ir['bankmoney'] += $gain;
+        // One statement: the money only moves if it is still on hand (M10)
         $db->query(
                 "UPDATE `users` SET `bankmoney` = `bankmoney` + $gain,
-                        `money` = `money` - {$_POST['deposit']} WHERE `userid` = $userid");
+                        `money` = `money` - {$_POST['deposit']}
+                 WHERE `userid` = $userid AND `money` >= {$_POST['deposit']}");
+        if ($db->affected_rows() < 1)
+        {
+            echo 'You do not have enough money to deposit this amount.';
+            return;
+        }
+        $ir['bankmoney'] += $gain;
         echo 'You hand over ' . money_formatter($_POST['deposit'])
                 . ' to be deposited, <br />
 after the fee is taken (' . money_formatter($fee) . ', '
@@ -113,8 +139,14 @@ after the fee is taken (' . money_formatter($fee) . ', '
 function withdraw(): void
 {
     global $db, $ir, $userid;
-    $_POST['withdraw'] = abs((int) $_POST['withdraw']);
-    if ($_POST['withdraw'] > $ir['bankmoney'])
+    $_POST['withdraw'] = abs((int) ($_POST['withdraw'] ?? 0));
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('bank_withdraw', $_POST['verf']))
+    {
+        echo "This action has been blocked for your security.<br />
+<a href='bank.php'>&gt; Try again</a>";
+    }
+    elseif ($_POST['withdraw'] > $ir['bankmoney'])
     {
         echo 'You do not have enough banked money to withdraw this amount.';
     }
@@ -122,10 +154,16 @@ function withdraw(): void
     {
 
         $gain = $_POST['withdraw'];
-        $ir['bankmoney'] -= $gain;
         $db->query(
                 "UPDATE `users` SET `bankmoney` = `bankmoney` - $gain,
-                        `money` = `money` + $gain WHERE `userid` = $userid");
+                        `money` = `money` + $gain
+                 WHERE `userid` = $userid AND `bankmoney` >= $gain");
+        if ($db->affected_rows() < 1)
+        {
+            echo 'You do not have enough banked money to withdraw this amount.';
+            return;
+        }
+        $ir['bankmoney'] -= $gain;
         echo 'You ask to withdraw ' . money_formatter($gain)
                 . ', <br />
 the banking lady grudgingly hands it over. <br />

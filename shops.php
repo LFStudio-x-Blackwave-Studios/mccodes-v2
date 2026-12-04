@@ -73,6 +73,7 @@ else
                              ORDER BY `itmtype` ASC, `itmbuyprice` ASC,
                              `itmname` ASC");
             $lt = '';
+            $buy_code = request_csrf_code('itembuy');
             while ($r = $db->fetch_row($qtwo))
             {
                 if ($lt != $r['itmtypename'])
@@ -91,6 +92,7 @@ else
                         . "</td>
                             <td>
                             	<form action='itembuy.php?ID={$r['sitemID']}' method='post'>
+                            		<input type='hidden' name='verf' value='{$buy_code}' />
                             		Qty: <input type='text' name='qty' value='1' />
                             		<input type='submit' value='Buy' />
                             	</form>

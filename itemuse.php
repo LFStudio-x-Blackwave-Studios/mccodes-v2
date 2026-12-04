@@ -16,6 +16,11 @@ if (!$_GET['ID'])
 {
     echo 'Invalid use of file';
 }
+elseif (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('itemuse', $_GET['verf']))
+{
+    echo 'This action has been blocked for your security.<br />&gt; <a href="inventory.php">Back to your inventory</a>';
+}
 else
 {
     $i =

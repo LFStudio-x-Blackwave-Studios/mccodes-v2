@@ -41,6 +41,14 @@ if ($r['armor'] <= 0)
 }
 if (isset($_POST['type']))
 {
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('equip_armor_' . $_GET['ID'], $_POST['verf']))
+    {
+        echo "This action has been blocked for your security.<br />
+&gt; <a href='equip_armor.php?ID={$_GET['ID']}'>Try again</a>";
+        $h->endpage();
+        exit;
+    }
     if ($_POST['type'] !== 'equip_armor')
     {
         echo 'This slot ID is not valid.';
@@ -62,6 +70,7 @@ else
 {
     echo "<h3>Equip Armor</h3><hr />
 <form action='equip_armor.php?ID={$_GET['ID']}' method='post'>
+" . request_csrf_html('equip_armor_' . $_GET['ID']) . "
 Click Equip Armor to equip {$r['itmname']} as your armor,
  if you currently have any armor equipped it will be removed back
  to your inventory.<br />

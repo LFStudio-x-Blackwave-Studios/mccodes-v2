@@ -21,6 +21,11 @@ if (empty($_GET['ID']) OR empty($_POST['qty']))
 {
     echo 'Invalid use of file';
 }
+elseif (!isset($_POST['verf']) || !is_string($_POST['verf'])
+        || !verify_csrf_code('itembuy', $_POST['verf']))
+{
+    echo 'This purchase has been blocked for your security.<br />&gt; <a href="shops.php">Back to the shops</a>';
+}
 else
 {
     $q =
@@ -63,11 +68,20 @@ else
         }
 
         $price = (int)($itemd['itmbuyprice'] * $_POST['qty']);
-        item_add($userid, (int) $itemd['itmid'], (int) $_POST['qty']);
+        // Pay first, and only if the money is still there
         $db->query(
                 "UPDATE `users`
         		 SET `money` = `money` - $price
-        		 WHERE `userid` = $userid");
+        		 WHERE `userid` = $userid AND `money` >= $price");
+        if ($db->affected_rows() < 1)
+        {
+            echo 'You don\'t have enough money to buy ' . $_POST['qty'] . ' '
+                    . $itemd['itmname']
+                    . '!<br />&gt; <a href="index.php">Go Home</a>';
+            $h->endpage();
+            exit;
+        }
+        item_add($userid, (int) $itemd['itmid'], (int) $_POST['qty']);
         $ib_log =
                 $db->escape(
                         "{$ir['username']} bought {$_POST['qty']} "

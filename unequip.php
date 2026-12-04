@@ -18,6 +18,13 @@ if (!isset($_GET['type'])
     $h->endpage();
     exit;
 }
+if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('unequip', $_GET['verf']))
+{
+    echo 'This action has been blocked for your security.<br />&gt; <a href="inventory.php">Back to your inventory</a>';
+    $h->endpage();
+    exit;
+}
 if ($ir[$_GET['type']] == 0)
 {
     echo 'You do not have anything equipped in this slot.';

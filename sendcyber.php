@@ -69,12 +69,17 @@ else
         {
             echo 'Not enough money to send.';
         }
-        else
-        {
-            $db->query(
+        // Take it only if the balance still covers it (M10), then credit
+        elseif (!$db->query(
                     "UPDATE `users`
                      SET `cybermoney` = `cybermoney` - {$_POST['xfer']}
-                     WHERE `userid` = $userid");
+                     WHERE `userid` = $userid AND `cybermoney` >= {$_POST['xfer']}")
+                || $db->affected_rows() < 1)
+        {
+            echo 'Not enough money to send.';
+        }
+        else
+        {
             $db->query(
                     "UPDATE `users`
                      SET `cybermoney` = `cybermoney` + {$_POST['xfer']}

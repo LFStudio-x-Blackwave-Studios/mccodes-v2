@@ -13,11 +13,18 @@ require_once('globals.php');
 require_once __DIR__.'/class/class_bbcode.php';
 
 /**
- * @param $src
+ * Callback for [img] tags (gets the regex match, or a URL).
+ * @param array|string $src
  * @return string
  */
-function check_image($src): string
+function check_image(array|string $src): string
 {
+    if (is_array($src))
+    {
+        $src = (string) ($src[1] ?? '');
+    }
+    // The post text was HTML-escaped before parsing; check the real address
+    $src = trim(html_entity_decode($src, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     if (str_contains($src, '.php') || str_contains($src, '.asp')
             || str_contains($src, '.aspx')
             || str_contains($src, '.htm'))
@@ -33,16 +40,26 @@ function check_image($src): string
 
     if (!str_starts_with($src, 'https://'))
     {
+        if (str_contains($src, '://'))
+        {
+            return 'invalid image';
+        }
         $src = 'https://' . $src;
     }
-    $image = (@getimagesize($src));
+    // https only, and only from a public address (L7)
+    if (bbcode_engine::safe_url($src) === null || remote_url_public_ip($src) === null)
+    {
+        return 'invalid image';
+    }
+    $image = remote_image_size($src);
     if (!is_array($image))
     {
         return 'Invalid Image.';
     }
 
     $alt_title = explode('/', $src);
-    $the_title = $alt_title[count($alt_title) - 1];
+    $the_title = htmlspecialchars($alt_title[count($alt_title) - 1], ENT_QUOTES, 'UTF-8');
+    $src = htmlspecialchars($src, ENT_QUOTES, 'UTF-8');
     return "<img src='{$src}' title='{$the_title}' alt='{$the_title}' />";
 }
 

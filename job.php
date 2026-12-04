@@ -13,6 +13,18 @@ require_once('globals.php');
 $_GET['interview'] =
         (isset($_GET['interview']) && is_numeric($_GET['interview']))
                 ? abs(intval($_GET['interview'])) : '';
+// Interviews, promotions and quitting are links, so they carry a token (M11)
+$job_action = (!$ir['job'] && $_GET['interview'])
+        || ($ir['job'] && in_array($_GET['action'] ?? '', ['quit', 'promote'], true));
+if ($job_action && (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('job', $_GET['verf'])))
+{
+    echo "This action has been blocked for your security.<br />
+	&gt; <a href='job.php'>Back to your job</a>";
+    $h->endpage();
+    exit;
+}
+$job_code = request_csrf_code('job');
 if (!$ir['job'])
 {
     if (!$_GET['interview'])
@@ -28,7 +40,7 @@ if (!$ir['job'])
         while ($r = $db->fetch_row($q))
         {
             echo "
-			&gt; {$r['jNAME']} - {$r['jDESC']} - <a href='job.php?interview={$r['jID']}'>Go to interview</a>
+			&gt; {$r['jNAME']} - {$r['jDESC']} - <a href='job.php?interview={$r['jID']}&amp;verf={$job_code}'>Go to interview</a>
 			<br />
    			";
         }
@@ -128,7 +140,7 @@ else
  */
 function job_index(): void
 {
-    global $db, $ir;
+    global $db, $ir, $job_code;
     echo "
     <h3>Your Job</h3>
     You currently work in the {$ir['jNAME']}! You receive "
@@ -181,9 +193,9 @@ function job_index(): void
     echo "
 	</table>
 	<br />
-	&gt; <a href='job.php?action=promote'>Try To Get Promoted</a>
+	&gt; <a href='job.php?action=promote&amp;verf={$job_code}'>Try To Get Promoted</a>
 	<br />
-	&gt; <a href='job.php?action=quit'>Quit</a>
+	&gt; <a href='job.php?action=quit&amp;verf={$job_code}'>Quit</a>
    	";
 }
 

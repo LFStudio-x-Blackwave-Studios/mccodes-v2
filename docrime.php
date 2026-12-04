@@ -24,6 +24,14 @@ if ($_GET['c'] <= 0)
 {
     echo 'Invalid crime';
 }
+elseif (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('docrime', $_GET['verf']))
+{
+    // A crime link the game didn't just give this player (M11): ask before doing it
+    echo "This crime was blocked for your security.<br />
+<a href='docrime.php?c={$_GET['c']}&amp;verf=" . request_csrf_code('docrime') . "'>Try Again</a><br />
+<a href='criminal.php'>Crimes</a>";
+}
 else
 {
     $q =
@@ -89,7 +97,7 @@ else
                         WHERE `userid` = $userid");
         }
 
-        echo "<br /><a href='docrime.php?c={$_GET['c']}'>Try Again</a><br />
+        echo "<br /><a href='docrime.php?c={$_GET['c']}&amp;verf=" . request_csrf_code('docrime') . "'>Try Again</a><br />
 <a href='criminal.php'>Crimes</a>";
     }
 }

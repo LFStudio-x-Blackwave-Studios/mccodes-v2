@@ -50,6 +50,7 @@ if (!isset($_SESSION['started']))
 ob_start();
 require 'lib/basic_error_handler.php';
 set_error_handler('error_php');
+set_exception_handler('error_exception');
 $domain = determine_game_urlbase();
 $game_scheme = game_url_scheme();
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] == 0)
