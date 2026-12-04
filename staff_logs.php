@@ -819,9 +819,9 @@ function view_cron_fail_logs(database $db): void
         $date = new DateTime($row['time_logged']);
         echo '
             <tr' . ($row['handled'] ? ' style="filter: invert(25%);"' : '') . '>
-                <td>' . $row['cron'] . '</td>
-                <td>' . $row['method'] . '</td>
-                <td>' . $row['message'] . '</td>
+                <td>' . htmlspecialchars((string)$row['cron'], ENT_QUOTES, 'ISO-8859-1') . '</td>
+                <td>' . htmlspecialchars((string)$row['method'], ENT_QUOTES, 'ISO-8859-1') . '</td>
+                <td>' . htmlspecialchars((string)$row['message'], ENT_QUOTES, 'ISO-8859-1') . '</td>
                 <td>' . $date->format('F jS, Y, H:i:s') . '</td>
                 <td>
                     ' . (!$row['handled'] ? '<a href="staff_logs.php?action=cron-fails&page=' . max(1, (int)($_GET['page'] ?? 1)) . '&id=' . $row['id'] . '&handled=1&verf=' . $handled_token . '">Flag as handled</a>' : '') . '
