@@ -38,5 +38,6 @@ if (isset($_SESSION['userid']))
 session_regenerate_id(true);
 session_unset();
 session_destroy();
-$login_url = game_url_scheme() . '://' . determine_game_urlbase() . '/login.php';
+// A relative address: the Host header a visitor sends never ends up in a redirect
+$login_url = 'login.php';
 header("Location: {$login_url}");

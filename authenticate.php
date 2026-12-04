@@ -40,14 +40,25 @@ $raw_password = stripslashes($password);
 // The per-name count is per address too, so nobody can lock another player out of their account.
 // Limits: settings login_max_ip and login_max_account. A game that has not run
 // upgrade/login_attempts.sql yet has no table, and logs in without the throttle.
+// Each attempt is recorded before the counts are taken, so a burst of parallel requests
+// sees itself and can't slip past the limit; a refused attempt takes its own record out again,
+// a failed one keeps it, and a log-in that works clears this address's failures for the name.
 $throttle_window = 900;
 $throttle_on = $db->num_rows($db->query("SHOW TABLES LIKE 'login_attempts'")) > 0;
 $e_ip = $db->escape(client_ip());
+$attempt_id = 0;
 if ($throttle_on)
 {
     $since = time() - $throttle_window;
     $max_ip = max(1, (int)($set['login_max_ip'] ?? 30));
     $max_account = max(1, (int)($set['login_max_account'] ?? 10));
+    $db->query(
+            "DELETE FROM `login_attempts`
+             WHERE `attempt_time` <= {$since}");
+    $db->query(
+            "INSERT INTO `login_attempts` (`ip`, `login_name`, `attempt_time`)
+             VALUES ('{$e_ip}', '{$form_username}', " . time() . ")");
+    $attempt_id = (int)$db->insert_id();
     $fails_ip = (int)$db->fetch_single($db->query(
             "SELECT COUNT(*) FROM `login_attempts`
              WHERE `ip` = '{$e_ip}' AND `attempt_time` > {$since}"));
@@ -55,8 +66,10 @@ if ($throttle_on)
             "SELECT COUNT(*) FROM `login_attempts`
              WHERE `login_name` = '{$form_username}' AND `ip` = '{$e_ip}'
              AND `attempt_time` > {$since}"));
-    if ($fails_ip >= $max_ip || $fails_account >= $max_account)
+    // Both counts include this attempt
+    if ($fails_ip > $max_ip || $fails_account > $max_account)
     {
+        $db->query("DELETE FROM `login_attempts` WHERE `id` = {$attempt_id}");
         die(
                 "<h3>{$set['game_name']} Error</h3>
 	Too many failed log-in attempts. Please wait 15 minutes and try again.<br />
@@ -65,21 +78,12 @@ if ($throttle_on)
 }
 
 /**
- * Record a failed log-in for the throttle, then show the error page.
+ * Show the error page. The attempt is already recorded for the throttle, and stays.
  * @return never
  */
 function login_failed(): never
 {
-    global $db, $set, $throttle_on, $throttle_window, $e_ip, $form_username;
-    if ($throttle_on)
-    {
-        $db->query(
-                "DELETE FROM `login_attempts`
-                 WHERE `attempt_time` < " . (time() - $throttle_window));
-        $db->query(
-                "INSERT INTO `login_attempts` (`ip`, `login_name`, `attempt_time`)
-                 VALUES ('{$e_ip}', '{$form_username}', " . time() . ")");
-    }
+    global $set;
     die(
             "<h3>{$set['game_name']} Error</h3>
 	Invalid username or password!<br />
@@ -138,7 +142,8 @@ else
                  SET `verified` = 0
                  WHERE `userid` = {$mem['userid']}");
     }
-    $loggedin_url = game_url_scheme() . '://' . determine_game_urlbase() . '/loggedin.php';
+    // A relative address: the Host header a visitor sends never ends up in a redirect
+    $loggedin_url = 'loggedin.php';
     header("Location: {$loggedin_url}");
     exit;
 }

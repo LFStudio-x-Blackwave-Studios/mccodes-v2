@@ -3,6 +3,7 @@
 Each step drives the real pages/forms and checks the database moved the way the feature says it should.
 Writes out/verify-play.json. Adapted from the MCCodes v2.5 harness (dev/verify_play.py)."""
 import os, re, sys
+from urllib.parse import urljoin  # redirects are relative now (L7): resolve them like a browser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mcclib import BASE, Session, ENV, sql, one, text, parse_forms, Steps, clean, body as _body, HTTPS_BOUNCES
 
@@ -335,10 +336,10 @@ def _():
 @step("player: logout and logged-out redirects keep http")
 def _():
     st, loc = P.peek("logout.php")
-    assert st in (301, 302) and (loc or "").startswith(BASE + "/login.php"), f"logout redirect {st} -> {loc} (K3)"
+    assert st in (301, 302) and urljoin(BASE + "/", loc or "").startswith(BASE + "/login.php"), f"logout redirect {st} -> {loc} (K3)"
     st, loc = P.peek("index.php")
     out = f"{st} -> {loc}"
-    assert st in (301, 302) and (loc or "").startswith(BASE + "/login.php"), f"index after logout: {out} (K3)"
+    assert st in (301, 302) and urljoin(BASE + "/", loc or "").startswith(BASE + "/login.php"), f"index after logout: {out} (K3)"
     P.login(P_USER, P_PASS)
     st, b = P.get("index.php"); clean(b, "index after relogin")
     return f"after logout index redirects {out}; relogin ok"
@@ -350,7 +351,7 @@ def _():
     tok = re.search(r"name='verf' value='([^']+)'", b).group(1)
     st, h, _ = s.raw("authenticate.php", {"username": P_USER, "password": P_PASS, "verf": tok, "save": "OFF"}, follow=False)
     loc = h.get("Location", "")
-    assert st in (301, 302) and loc.startswith(BASE + "/loggedin.php"), f"log-in redirect {st} -> {loc}"
+    assert st in (301, 302) and urljoin(BASE + "/", loc).startswith(BASE + "/loggedin.php"), f"log-in redirect {st} -> {loc}"
     return f"{st} -> {loc}"
 
 steps.done()

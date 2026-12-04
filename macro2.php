@@ -21,8 +21,9 @@ if (!isset($_POST['refer']) || !is_string($_POST['refer'])
     echo 'Invalid usage.';
     exit;
 }
+// A relative address: the Host header a visitor sends never ends up in a redirect
 $macro1_url =
-        game_url_scheme() . "://{$domain}/macro1.php?code=invalid&amp;refer="
+        'macro1.php?code=invalid&refer='
                 . urlencode(stripslashes($_POST['refer']));
 if (!isset($_SESSION['captcha']))
 {
@@ -42,7 +43,8 @@ if (!isset($_POST['verf'])
 }
 $ref = $_POST['refer'];
 unset($_SESSION['captcha']);
-$dest_url = game_url_scheme() . "://{$domain}/{$ref}";
+// Relative to the game folder: './' keeps it on this site whatever the page sent
+$dest_url = './' . ltrim(str_replace('\\', '/', (string)$ref), '/');
 $db->query(
         "UPDATE `users`
 		 SET `verified` = 1

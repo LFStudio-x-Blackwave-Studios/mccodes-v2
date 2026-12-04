@@ -783,10 +783,18 @@ function paginate(database $db, int $count, int $items_per_page = 25): array
 function view_cron_fail_logs(database $db): void
 {
     if (!empty($_GET['id']) && isset($_GET['handled'])) {
-        $db->query(
-            'UPDATE logs_cron_fails SET handled = 1 WHERE id = ' . (int)$_GET['id'],
-        );
+        // The "Flag as handled" link carries a token, so a link from elsewhere can't flag failures
+        if (isset($_GET['verf']) && is_string($_GET['verf'])
+            && verify_csrf_code('staff_cronfail_handled', $_GET['verf'])) {
+            $db->query(
+                'UPDATE logs_cron_fails SET handled = 1 WHERE id = ' . (int)$_GET['id'],
+            );
+        } else {
+            echo 'That link has expired for your security. Use Flag as handled on this page again.<br />';
+        }
     }
+    // One token for every link on this page: it is used up by the first one followed
+    $handled_token = request_csrf_code('staff_cronfail_handled');
     $get_count = $db->query(
         'SELECT COUNT(*) FROM logs_cron_fails',
     );
@@ -816,7 +824,7 @@ function view_cron_fail_logs(database $db): void
                 <td>' . $row['message'] . '</td>
                 <td>' . $date->format('F jS, Y, H:i:s') . '</td>
                 <td>
-                    ' . (!$row['handled'] ? '<a href="staff_logs.php?action=cron-fails&page=' . max(1, (int)($_GET['page'] ?? 1)) . '&id=' . $row['id'] . '&handled=1">Flag as handled</a>' : '') . '
+                    ' . (!$row['handled'] ? '<a href="staff_logs.php?action=cron-fails&page=' . max(1, (int)($_GET['page'] ?? 1)) . '&id=' . $row['id'] . '&handled=1&verf=' . $handled_token . '">Flag as handled</a>' : '') . '
                 </td>
             </tr>
         ';

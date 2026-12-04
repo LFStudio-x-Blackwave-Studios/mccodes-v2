@@ -207,7 +207,20 @@ function update_basic_settings(): void
         $_POST['willp_item'] = 0;
         echo 'Please remember to make a will potion item and set it<br />';
     }
-    foreach ($_POST as $k => $v) {
+    // Only the settings this form shows, never whatever keys the request carries
+    $_POST['use_timestamps_over_crons'] = (isset($_POST['use_timestamps_over_crons'])
+        && $_POST['use_timestamps_over_crons'] === '1') ? 1 : 0;
+    $settings = ['game_name', 'game_owner', 'game_description', 'paypal',
+        'use_timestamps_over_crons', 'validate_on', 'validate_period', 'regcap_on',
+        'sendcrys_on', 'sendbank_on', 'ct_refillprice', 'ct_iqpercrys',
+        'ct_moneypercrys', 'willp_item'];
+    foreach ($settings as $k) {
+        if (!array_key_exists($k, $_POST) || !is_scalar($_POST[$k])) {
+            continue;
+        }
+        // process_post_data() already escaped the four text settings; the rest are numbers or fixed choices
+        $v = in_array($k, ['game_name', 'game_owner', 'game_description', 'paypal'], true)
+            ? (string)$_POST[$k] : $db->escape((string)$_POST[$k]);
         $db->query(
             "UPDATE `settings`
                      SET `conf_value` = '$v'

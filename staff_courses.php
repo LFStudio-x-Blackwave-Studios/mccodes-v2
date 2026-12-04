@@ -145,7 +145,10 @@ function editcourse(): void
     {
     case '2':
         process_course_post_data();
-        if (empty($_POST['name']) || empty($_POST['desc']) || empty($_POST['cost'])
+        $_POST['id'] =
+                (isset($_POST['id']) && is_numeric($_POST['id']))
+                        ? abs(intval($_POST['id'])) : 0;
+        if (empty($_POST['id']) || empty($_POST['name']) || empty($_POST['desc']) || empty($_POST['cost'])
                 || empty($_POST['days']) || $_POST['energy'] < 0
                 || $_POST['str'] < 0 || $_POST['agil'] < 0 || $_POST['gua'] < 0 || $_POST['lab'] < 0
                 || $_POST['iq'] < 0)

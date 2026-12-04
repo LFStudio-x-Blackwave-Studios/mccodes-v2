@@ -1204,8 +1204,10 @@ function client_ip(): string
     $header = strtoupper(trim((string)($set['client_ip_header'] ?? '')));
     if ($header !== '' && preg_match('/^HTTP_[A-Z0-9_]+$/', $header) && !empty($_SERVER[$header]))
     {
-        // X-Forwarded-For can hold a list; the first entry is the visitor
-        $candidate = trim(explode(',', (string)$_SERVER[$header])[0]);
+        // X-Forwarded-For can hold a list. The visitor can send one of their own, and the proxy
+        // adds the address it saw at the end, so only the last entry can be trusted.
+        $entries = explode(',', (string)$_SERVER[$header]);
+        $candidate = trim((string)end($entries));
         if (filter_var($candidate, FILTER_VALIDATE_IP))
         {
             $ip = $candidate;
@@ -1572,6 +1574,17 @@ function check_access(string|array $permissions, int|string|null $target_id = nu
     }
     // No need to exit. Access granted!
     return true;
+}
+
+/**
+ * Staff actions aimed at a player (jail, edit, delete, force logout, punishments, role changes) may
+ * only touch an account with the administrator permission when the member of staff has it too.
+ * @param int|string $target_id
+ * @return bool true if the current user may act on this account
+ */
+function staff_may_act_on(int|string $target_id): bool
+{
+    return !check_access('administrator', (int)$target_id) || check_access('administrator');
 }
 
 /**

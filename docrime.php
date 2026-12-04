@@ -16,6 +16,7 @@ $macropage = "docrime.php?c={$_GET['c']}";
 global $db, $ir, $userid, $h;
 $sucrate = 0;
 require_once('globals.php');
+require_once __DIR__ . '/lib/crime_formula.php';
 if ($ir['jail'] > 0 || $ir['hospital'] > 0)
 {
     die('This page cannot be accessed while in jail or hospital.');
@@ -48,39 +49,52 @@ else
     }
     $r = $db->fetch_row($q);
     $db->free_result($q);
-    if ($ir['brave'] < $r['crimeBRAVE'])
+    $brave_cost = max(0, (int)$r['crimeBRAVE']);
+    if ($ir['brave'] < $brave_cost)
     {
         echo 'You do not have enough Brave to perform this crime.';
     }
     else
     {
-        $ec =
-                '$sucrate='
-                        . str_replace(
-                                ['LEVEL', 'CRIMEXP', 'EXP', 'WILL', 'IQ'],
-                                [$ir['level'], $ir['crimexp'],
-                                        $ir['exp'], $ir['will'], $ir['IQ']],
-                                $r['crimePERCFORM']) . ';';
-        eval($ec);
+        // Take the brave first, only if the player still has it (another tab may have spent it since
+        // this page loaded), and change every balance relative to its current value
+        if ($brave_cost > 0)
+        {
+            $db->query(
+                    "UPDATE `users`
+                     SET `brave` = `brave` - {$brave_cost}
+                     WHERE `userid` = $userid AND `brave` >= {$brave_cost}");
+            if ($db->affected_rows() < 1)
+            {
+                echo 'You do not have enough Brave to perform this crime.';
+                $h->endpage();
+                exit;
+            }
+        }
+        // The formula is worked out as plain arithmetic, never run as code. One that doesn't
+        // parse (saved before staff_crimes.php checked formulas) counts as 0% and is logged.
+        $sucrate = crime_formula_rate((string)$r['crimePERCFORM'], $ir);
+        if ($sucrate === null)
+        {
+            error_log("docrime.php: crime {$_GET['c']} has a success formula that is not plain arithmetic, or divides by zero; treated as 0%. Fix it in Staff, Crimes.");
+            $sucrate = 0;
+        }
         print $r['crimeITEXT'];
-        $ir['brave'] -= $r['crimeBRAVE'];
-        $db->query(
-                "UPDATE `users`
-                 SET `brave` = {$ir['brave']}
-                 WHERE `userid` = $userid");
         if (rand(1, 100) <= $sucrate)
         {
             print
                     str_replace('{money}', $r['crimeSUCCESSMUNY'],
                             $r['crimeSTEXT']);
-            $ir['money'] += $r['crimeSUCCESSMUNY'];
-            $ir['crystals'] += $r['crimeSUCCESSCRYS'];
-            $ir['exp'] += (int) ($r['crimeSUCCESSMUNY'] / 8);
+            $gain_money = (int)$r['crimeSUCCESSMUNY'];
+            $gain_crystals = (int)$r['crimeSUCCESSCRYS'];
+            $gain_exp = (int) ($r['crimeSUCCESSMUNY'] / 8);
+            $gain_crimexp = (int)$r['crimeXP'];
             $db->query(
                     "UPDATE `users`
-                    SET `money` = {$ir['money']},
-                    `crystals` = {$ir['crystals']}, `exp` = {$ir['exp']},
-                    `crimexp` = `crimexp` + {$r['crimeXP']}
+                    SET `money` = `money` + {$gain_money},
+                    `crystals` = `crystals` + {$gain_crystals},
+                    `exp` = `exp` + {$gain_exp},
+                    `crimexp` = `crimexp` + {$gain_crimexp}
                     WHERE `userid` = $userid");
             if ($r['crimeSUCCESSITEM'])
             {
@@ -93,7 +107,7 @@ else
             $db->query(
                 "UPDATE `users`
                         SET `jail` = '{$r['crimeJAILTIME']}',
-                        `jail_reason` = '{$r['crimeJREASON']}'
+                        `jail_reason` = '" . $db->escape((string)$r['crimeJREASON']) . "'
                         WHERE `userid` = $userid");
         }
 
