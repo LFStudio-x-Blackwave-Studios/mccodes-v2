@@ -61,10 +61,15 @@ if (!empty($_POST['qty']) && !empty($_POST['user']))
         {
             echo 'You are trying to send to an invalid user!';
         }
+        // Take the items first; send only if they were still there (A8 / B7)
+        elseif (!item_remove($userid, (int) $r['inv_itemid'], $_POST['qty'],
+                (int) $_GET['ID']))
+        {
+            echo 'You are trying to send more than you have!';
+        }
         else
         {
             $rm = $db->fetch_row($m);
-            item_remove($userid, (int) $r['inv_itemid'], $_POST['qty']);
             item_add($_POST['user'], (int) $r['inv_itemid'], $_POST['qty']);
             echo 'You sent ' . $_POST['qty'] . ' ' . $r['itmname'] . '(s) to '
                     . $rm['username'];

@@ -48,8 +48,18 @@ if (isset($_POST['submit']) && isset($_POST['desc'])
                     (`gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`)
                      VALUES('$name', '$desc', 100, $userid, $userid, 5, '')");
     $i = $db->insert_id();
+    // Join and pay in one statement, only if the player still has the money and no
+    // gang; otherwise take the new gang away again (A9 / A25 / B6)
     $db->query(
-            "UPDATE `users` SET `gang` = $i, `money` = `money` - {$cg_price} WHERE `userid` = $userid");
+            "UPDATE `users` SET `gang` = $i, `money` = `money` - {$cg_price}
+             WHERE `userid` = $userid AND `gang` = 0 AND `money` >= {$cg_price}");
+    if ($db->affected_rows() < 1)
+    {
+        $db->query("DELETE FROM `gangs` WHERE `gangID` = $i");
+        echo "You either don't have enough money or are already in a gang.";
+        $h->endpage();
+        exit;
+    }
     echo 'Gang created!';
 }
 else

@@ -44,14 +44,16 @@ if (!empty($_POST['qty']) && !empty($_GET['ID']))
             $h->endpage();
             exit;
         }
-        if ($_POST['qty'] > $r['inv_qty'])
+        // Take the items first; pay only if they were still there (A8 / B7)
+        if ($_POST['qty'] > $r['inv_qty']
+                || !item_remove($userid, (int) $r['itmid'], $_POST['qty'],
+                        (int) $_GET['ID']))
         {
             echo 'You are trying to sell more than you have!';
         }
         else
         {
             $price = (int)($r['itmsellprice'] * $_POST['qty']);
-            item_remove($userid, (int) $r['itmid'], $_POST['qty']);
             $db->query(
                     "UPDATE `users`
                      SET `money` = `money` + {$price}

@@ -55,15 +55,33 @@ if (isset($_POST['type']))
         $h->endpage();
         exit;
     }
-    if ($ir['equip_armor'] > 0)
+    // Take the item from the inventory first, then fill the slot only if it still
+    // holds what this request saw, and only then return the old item (A8 / B7)
+    $old = (int) $ir['equip_armor'];
+    if ($old != $r['itmid'])
     {
-        item_add($userid, (int) $ir['equip_armor'], 1);
+        if (!item_remove($userid, (int) $r['itmid'], 1, (int) $_GET['ID']))
+        {
+            echo 'You no longer have this item.';
+            $h->endpage();
+            exit;
+        }
+        $db->query(
+                "UPDATE `users`
+                 SET `equip_armor` = {$r['itmid']}
+                 WHERE `userid` = {$userid} AND `equip_armor` = {$old}");
+        if ($db->affected_rows() < 1)
+        {
+            item_add($userid, (int) $r['itmid'], 1);
+            echo 'Your equipment changed while you were doing this. Please try again.';
+            $h->endpage();
+            exit;
+        }
+        if ($old > 0)
+        {
+            item_add($userid, $old, 1);
+        }
     }
-    item_remove($userid, (int) $r['itmid'], 1);
-    $db->query(
-            "UPDATE `users`
-             SET `equip_armor` = {$r['itmid']}
-             WHERE `userid` = {$userid}");
     echo "Item {$r['itmname']} equipped successfully.";
 }
 else

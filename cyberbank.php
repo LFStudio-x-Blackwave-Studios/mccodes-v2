@@ -9,6 +9,20 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
+// The cyber bank is only open in the city where the explore page shows it (A21)
+if ($ir['location'] != 5)
+{
+    echo 'There is no cyber bank in this city.';
+    $h->endpage();
+    exit;
+}
 echo '<h3>Cyber Bank</h3>';
 $bank_cost = 10000000;
 $bank_maxfee_dp = 1500000;

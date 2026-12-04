@@ -25,17 +25,23 @@ if (!isset($_GET['verf']) || !is_string($_GET['verf'])
     $h->endpage();
     exit;
 }
-if ($ir[$_GET['type']] == 0)
+// Empty the slot first, and only if it still holds the item this request saw;
+// the item goes back to the inventory only if that worked (A8 / B7)
+$item = (int) $ir[$_GET['type']];
+if ($item > 0)
+{
+    $db->query(
+            "UPDATE `users`
+            SET `{$_GET['type']}` = 0
+            WHERE `userid` = {$ir['userid']} AND `{$_GET['type']}` = {$item}");
+}
+if ($item == 0 || $db->affected_rows() < 1)
 {
     echo 'You do not have anything equipped in this slot.';
     $h->endpage();
     exit;
 }
-item_add($userid, (int) $ir[$_GET['type']], 1);
-$db->query(
-        "UPDATE `users`
-        SET `{$_GET['type']}` = 0
-        WHERE `userid` = {$ir['userid']}");
+item_add($userid, $item, 1);
 $names =
         ['equip_primary' => 'Primary Weapon',
                 'equip_secondary' => 'Secondary Weapon',

@@ -507,11 +507,21 @@ function gang_donate2(): void
         	please go back and try again.<br />
         &gt; <a href="yourgang.php?action=donate">Back</a>';
     } else {
+        // Take the donation from the member only if they still have it (A9 / B6)
         $db->query(
             "UPDATE `users`
                  SET `money` = `money` - {$_POST['money']},
                  `crystals` = `crystals` - {$_POST['crystals']}
-                 WHERE `userid` = $userid");
+                 WHERE `userid` = $userid
+                 AND `money` >= {$_POST['money']}
+                 AND `crystals` >= {$_POST['crystals']}");
+        if ($db->affected_rows() < 1) {
+            echo 'You can\'t donate more than you have,
+            	please go back and try again.<br />
+            &gt; <a href="yourgang.php?action=donate">Back</a>';
+            $h->endpage();
+            exit;
+        }
         $db->query(
             "UPDATE `gangs`
                  SET `gangMONEY` = `gangMONEY` + {$_POST['money']},
@@ -717,6 +727,14 @@ function gang_staff(): void
         if (!isset($_GET['act2']))
         {
             $_GET['act2'] = 'idx';
+        }
+        // War, surrender and mass mail are for the president only, as the menu shows (A17 / B20)
+        if (in_array($_GET['act2'],
+                ['declare', 'surrender', 'viewsurrenders', 'massmailer'], true)
+                && $gangdata['gangPRESIDENT'] != $userid)
+        {
+            echo 'This action is only available to the president of the gang.';
+            return;
         }
         switch ($_GET['act2'])
         {
@@ -1039,16 +1057,25 @@ function gang_staff_vault(): void
             $db->free_result($md);
             $money = $_POST['money'];
             $crys  = $_POST['crystals'];
+            // Take it from the vault first, only if it is still there,
+            // then pay the member (A9 / B6)
+            $db->query(
+                "UPDATE `gangs`
+                     SET `gangMONEY` = `gangMONEY` - $money,
+                     `gangCRYSTALS` = `gangCRYSTALS` - $crys
+                     WHERE `gangID` = {$gangdata['gangID']}
+                     AND `gangMONEY` >= $money AND `gangCRYSTALS` >= $crys");
+            if ($db->affected_rows() < 1) {
+                echo 'The vault does not have that much!<br />
+                &gt; <a href="yourgang.php?action=staff&amp;act2=vault">Back</a>';
+                $h->endpage();
+                exit;
+            }
             $db->query(
                 "UPDATE `users`
                      SET `money` = `money` + $money,
                      `crystals` = `crystals` + $crys
                      WHERE `userid` = $who");
-            $db->query(
-                "UPDATE `gangs`
-                     SET `gangMONEY` = `gangMONEY` - $money,
-                     `gangCRYSTALS` = `gangCRYSTALS` - $crys
-                     WHERE `gangID` = {$gangdata['gangID']}");
             event_add($who,
                 'You were given ' . money_formatter($money)
                 . " and/or $crys crystals from your Gang.");
@@ -1621,7 +1648,12 @@ function gang_staff_upgrades(): void
                 "UPDATE `gangs`
                      SET `gangCAPACITY` = `gangCAPACITY` + {$_POST['membs']},
                      `gangMONEY` = `gangMONEY` - $cost
-            		 WHERE `gangID` = {$gangdata['gangID']}");
+            		 WHERE `gangID` = {$gangdata['gangID']}
+            		 AND `gangMONEY` >= $cost");
+            if ($db->affected_rows() < 1) {
+                echo 'Your gang does not have enough money to upgrade that much capacity.';
+                return;
+            }
             echo 'You paid ' . money_formatter($cost)
                 . " to add {$_POST['membs']} capacity to your gang.";
         }
@@ -1715,7 +1747,14 @@ function gang_staff_masspayment(): void
                          WHERE `gang` = {$gangdata['gangID']}");
         while ($r = $db->fetch_row($q))
         {
-            if ($gangdata['gangMONEY'] >= $_POST['amt'])
+            // Each payment comes out of the vault on its own, only if the money
+            // is still there (A9 / B6)
+            $db->query(
+                    "UPDATE `gangs`
+                     SET `gangMONEY` = `gangMONEY` - {$_POST['amt']}
+                     WHERE `gangID` = {$gangdata['gangID']}
+                     AND `gangMONEY` >= {$_POST['amt']}");
+            if ($db->affected_rows() > 0)
             {
                 event_add($r['userid'],
                     'You were given ' . money_formatter($_POST['amt'])
@@ -1724,7 +1763,6 @@ function gang_staff_masspayment(): void
                         "UPDATE `users`
                          SET `money` = `money` + {$_POST['amt']}
                          WHERE `userid` = {$r['userid']}");
-                $gangdata['gangMONEY'] -= $_POST['amt'];
                 echo "Money sent to {$r['username']}.<br />";
             }
             else
@@ -1732,10 +1770,6 @@ function gang_staff_masspayment(): void
                 echo "Not enough in the vault to pay {$r['username']}!<br />";
             }
         }
-        $db->query(
-                "UPDATE `gangs`
-                 SET `gangMONEY` = {$gangdata['gangMONEY']}
-                 WHERE `gangID` = {$gangdata['gangID']}");
         $credit_evt =
                 $db->escape(
                         'A mass payment of ' . money_formatter($_POST['amt'])

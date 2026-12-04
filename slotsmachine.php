@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 $tresder = rand(100, 999);
 $maxbet = $ir['level'] * 250;
 $_GET['tresde'] =
@@ -43,17 +50,46 @@ if (isset($_POST['bet']) && is_numeric($_POST['bet']))
 		<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
     }
 
+    // Payouts (A13 / B18): three of a kind returns 14x the bet, a pair 3x, so over
+    // the 1,000 equally likely spins the machine returns 10 x 14 + 270 x 3 = 950
+    // bets for every 1,000 staked, about 95%.
     $slot[1] = rand(0, 9);
     $slot[2] = rand(0, 9);
     $slot[3] = rand(0, 9);
+    if ($slot[1] == $slot[2] && $slot[2] == $slot[3])
+    {
+        $won = $_POST['bet'] * 14;
+    }
+    elseif ($slot[1] == $slot[2] || $slot[2] == $slot[3]
+            || $slot[1] == $slot[3])
+    {
+        $won = $_POST['bet'] * 3;
+    }
+    else
+    {
+        $won = 0;
+    }
+    $gain = $won - $_POST['bet'];
+    // Settle the bet only if the player still has the stake (A25 / B18)
+    if ($gain != 0)
+    {
+        $db->query(
+                "UPDATE `users`
+        		 SET `money` = `money` + ({$gain})
+        		 WHERE `userid` = $userid AND `money` >= {$_POST['bet']}");
+        if ($db->affected_rows() < 1)
+        {
+            die(
+                    "You are trying to bet more than you have.<br />
+			<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
+        }
+    }
     echo 'You place ' . money_formatter($_POST['bet'])
             . " into the slot and pull the pole.<br />
 	You see the numbers: <b>$slot[1] $slot[2] $slot[3]</b><br />
 	You bet " . money_formatter($_POST['bet']) . ' ';
     if ($slot[1] == $slot[2] && $slot[2] == $slot[3])
     {
-        $won = $_POST['bet'] * 26;
-        $gain = $_POST['bet'] * 25;
         echo 'and won ' . money_formatter($won)
                 . ' by lining up 3 numbers pocketing you '
                 . money_formatter($gain) . ' extra.';
@@ -61,22 +97,14 @@ if (isset($_POST['bet']) && is_numeric($_POST['bet']))
     elseif ($slot[1] == $slot[2] || $slot[2] == $slot[3]
             || $slot[1] == $slot[3])
     {
-        $won = $_POST['bet'] * 3;
-        $gain = $_POST['bet'] * 2;
         echo 'and won ' . money_formatter($won)
                 . ' by lining up 2 numbers pocketing you '
                 . money_formatter($gain) . ' extra.';
     }
     else
     {
-        $won = 0;
-        $gain = -$_POST['bet'];
         echo 'and lost it.';
     }
-    $db->query(
-            "UPDATE `users`
-    		 SET `money` = `money` + ({$gain})
-    		 WHERE `userid` = $userid");
     $tresder = rand(100, 999);
     echo "<br />
     <form action='slotsmachine.php?tresde={$tresder}' method='post'>

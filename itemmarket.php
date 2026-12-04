@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 echo '<h3>Item Market</h3>';
 if (!isset($_GET['action']))
 {
@@ -54,6 +61,7 @@ default:
 function imarket_index(): void
 {
     global $db, $userid;
+    $remove_code = request_csrf_code('imarket_remove');
     echo '
 	<br />
 	<table width="100%" cellspacing="1" cellpadding="1" class="table" align="center">
@@ -105,7 +113,7 @@ function imarket_index(): void
         if ($r['imADDER'] == $userid)
         {
             $link =
-                    "[<a href='itemmarket.php?action=remove&amp;ID={$r['imID']}'>Remove</a>]";
+                    "[<a href='itemmarket.php?action=remove&amp;ID={$r['imID']}&amp;verf={$remove_code}'>Remove</a>]";
         }
         else
         {
@@ -148,6 +156,15 @@ function imarket_index(): void
 function itemm_remove(): void
 {
     global $db, $ir, $userid, $h;
+    // The Remove link carries a token (A15 / B12)
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('imarket_remove', $_GET['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />
+        &gt; <a href="itemmarket.php">Back</a>';
+        $h->endpage();
+        exit;
+    }
     $_GET['ID'] =
             (isset($_GET['ID']) && is_numeric($_GET['ID']))
                     ? abs(intval($_GET['ID'])) : '';
@@ -189,7 +206,8 @@ function itemm_remove(): void
         $h->endpage();
         exit;
     }
-    item_add($userid, (int) $r['imITEM'], $r['imQTY']);
+    // v2.5 types item_add() strictly, and the quantity comes from the database as a string
+    item_add($userid, (int) $r['imITEM'], (int) $r['imQTY']);
     $i = ($db->insert_id()) ? $db->insert_id() : 99999;
     $imr_log =
             $db->escape(

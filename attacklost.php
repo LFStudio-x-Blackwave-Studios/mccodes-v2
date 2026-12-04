@@ -14,8 +14,30 @@ require_once('globals.php');
 $_GET['ID'] =
         (isset($_GET['ID']) && is_numeric($_GET['ID']))
                 ? abs((int) $_GET['ID']) : 0;
+// Only for a fight this session has just lost against this player, posted from the
+// fight's own Continue button with its token (A22 / B11). The flag is used up here.
+$lost_to = (!empty($_SESSION['attacklost']) && isset($_SESSION['attacklost_id']))
+        ? (int) $_SESSION['attacklost_id'] : 0;
+if (!$_GET['ID'] || $lost_to !== $_GET['ID'])
+{
+    echo 'There is no lost fight to finish here.<br />&gt; <a href="index.php">Go Home</a>';
+    $h->endpage();
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+        || !isset($_POST['verf']) || !is_string($_POST['verf'])
+        || !verify_csrf_code('attacklost_' . $_GET['ID'], $_POST['verf']))
+{
+    echo "That link has expired.<br />
+    <form action='attacklost.php?ID={$_GET['ID']}' method='post'>"
+            . request_csrf_html('attacklost_' . $_GET['ID'])
+            . "<input type='submit' value='Continue' /></form>";
+    $h->endpage();
+    exit;
+}
 $_SESSION['attacking'] = 0;
 $_SESSION['attacklost'] = 0;
+unset($_SESSION['attacklost_id']);
 $od =
         $db->query(
                 "SELECT `userid`, `username`, `level`, `gang` FROM `users` WHERE `userid` = {$_GET['ID']}");
@@ -33,7 +55,7 @@ if ($db->num_rows($od) > 0)
             "UPDATE `users` SET `exp` = {$newexp}, `attacking` = 0 WHERE `userid` = $userid");
     event_add($r['userid'],
         "<a href='viewuser.php?u=$userid'>{$ir['username']}</a> attacked you and lost.");
-    $atklog = $db->escape($_SESSION['attacklog']);
+    $atklog = $db->escape($_SESSION['attacklog'] ?? '');
     $db->query(
             "INSERT INTO `attacklogs` VALUES(NULL, $userid, {$_GET['ID']},
                     'lost', " . time() . ", 0, '$atklog')");

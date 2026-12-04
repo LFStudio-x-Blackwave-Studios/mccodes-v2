@@ -77,6 +77,7 @@ Only the last 25 messages sent to you are visible.<br />
 		<td class="h" width="70%">Subject/Message</td>
 	</tr>
 OUT;
+    $delete_code = request_csrf_code('mailbox_delete');
     $q =
             $db->query(
                     "SELECT `m`.*, `userid`, `username`
@@ -110,7 +111,7 @@ OUT;
 					Sent at: {$sent}<br />
 					<a href='mailbox.php?action=compose&ID={$r['userid']}'>Reply</a>
 					<br />
-					<a href='mailbox.php?action=delete&ID={$r['mail_id']}'>Delete</a>
+					<a href='mailbox.php?action=delete&amp;ID={$r['mail_id']}&amp;verf={$delete_code}'>Delete</a>
 					<br />
 					<a href='preport.php?ID={$r['userid']}&amp;report=Fradulent mail: {$fm}'>Report</a>
 				</td>
@@ -387,6 +388,15 @@ function mail_send(): void
 function mail_delete(): void
 {
     global $db, $userid, $h;
+    // The Delete link carries a token (A15 / B12)
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('mailbox_delete', $_GET['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />
+        &gt; <a href="mailbox.php">Back</a>';
+        $h->endpage();
+        exit;
+    }
     $_GET['ID'] =
             (isset($_GET['ID']) && is_numeric($_GET['ID']))
                     ? abs(intval($_GET['ID'])) : '';

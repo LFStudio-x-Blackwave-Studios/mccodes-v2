@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h, $set;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 
 /**
  * @param $goBackTo
@@ -27,11 +34,12 @@ function csrf_error($goBackTo): void
 }
 if (!isset($_GET['spend']))
 {
+    $refill_code = request_csrf_code('ctemple_refill');
     echo "Welcome to the crystal temple!<br />
 You have <b>{$ir['crystals']}</b> crystals.<br />
 What would you like to spend your crystals on?<br />
 <br />
-<a href='crystaltemple.php?spend=refill'>
+<a href='crystaltemple.php?spend=refill&amp;verf={$refill_code}'>
 Energy Refill - {$set['ct_refillprice']} Crystals
 </a><br />
 <a href='crystaltemple.php?spend=IQ'>
@@ -41,6 +49,16 @@ IQ - {$set['ct_iqpercrys']} IQ per crystal
 Money - " . money_formatter($set['ct_moneypercrys'])
             . ' per crystal</a><br />';
 } elseif ($_GET['spend'] == 'refill') {
+    // The refill link carries a token (A15 / B12), and the crystals are taken only
+    // if they are still there and energy isn't already full (A7 / B6)
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('ctemple_refill', $_GET['verf'])) {
+        echo 'Your purchase has been blocked for your security.<br />
+        &gt; <a href="crystaltemple.php">Try Again</a>';
+        $h->endpage();
+        exit;
+    }
+    $refill_price = (int)$set['ct_refillprice'];
     if ($ir['crystals'] < $set['ct_refillprice']) {
         echo "You don't have enough crystals!";
     } elseif ($ir['energy'] == $ir['maxenergy']) {
@@ -49,8 +67,15 @@ Money - " . money_formatter($set['ct_moneypercrys'])
         $db->query(
             "UPDATE `users`
                     SET `energy` = `maxenergy`,
-                    `crystals` = `crystals` - {$set['ct_refillprice']}
-                    WHERE `userid` = $userid");
+                    `crystals` = `crystals` - {$refill_price}
+                    WHERE `userid` = $userid
+                    AND `crystals` >= {$refill_price}
+                    AND `energy` < `maxenergy`");
+        if ($db->affected_rows() < 1) {
+            echo 'You either do not have enough crystals or already have full energy.';
+            $h->endpage();
+            exit;
+        }
         echo "You have paid {$set['ct_refillprice']} crystals to
                   refill your energy bar.";
     }
@@ -78,10 +103,18 @@ Money - " . money_formatter($set['ct_moneypercrys'])
 			      <a href='crystaltemple.php?spend=IQ'>Back</a>";
     } else {
         $iqgain = (int)($_POST['crystals'] * $set['ct_iqpercrys']);
+        // Take the crystals only if they are still there, then add the IQ (A7 / B6)
         $db->query(
             "UPDATE `users`
                      SET `crystals` = `crystals` - {$_POST['crystals']}
-                     WHERE `userid` = $userid");
+                     WHERE `userid` = $userid
+                     AND `crystals` >= {$_POST['crystals']}");
+        if ($db->affected_rows() < 1) {
+            echo "Error, you do not have enough crystals.<br />
+			      <a href='crystaltemple.php?spend=IQ'>Back</a>";
+            $h->endpage();
+            exit;
+        }
         $db->query(
             "UPDATE `userstats`
                     SET `IQ` = `IQ` + $iqgain
@@ -113,11 +146,19 @@ Money - " . money_formatter($set['ct_moneypercrys'])
 				  <a href='crystaltemple.php?spend=money'>Back</a>";
     } else {
         $iqgain = $_POST['crystals'] * $set['ct_moneypercrys'];
+        // One statement: the money is paid only if the crystals are still there (A7 / B6)
         $db->query(
             "UPDATE `users`
                      SET `crystals` = `crystals` - {$_POST['crystals']},
                      `money` = `money` + $iqgain
-            		 WHERE `userid` = $userid");
+            		 WHERE `userid` = $userid
+            		 AND `crystals` >= {$_POST['crystals']}");
+        if ($db->affected_rows() < 1) {
+            echo "Error, you do not have enough crystals.<br />
+				  <a href='crystaltemple.php?spend=money'>Back</a>";
+            $h->endpage();
+            exit;
+        }
         echo "You traded {$_POST['crystals']} crystals for "
             . money_formatter($iqgain) . '.';
     }

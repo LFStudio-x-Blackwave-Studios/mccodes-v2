@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 echo '<h3>Polling Booth</h3>
 Cast your vote today!<br />';
 $_POST['poll'] =
@@ -18,6 +25,7 @@ $_POST['choice'] =
         (isset($_POST['choice']) && is_numeric($_POST['choice'])
                 && abs(intval($_POST['choice'])) >= 1 && abs(intval($_POST['choice'])) <= 10)
                 ? abs(intval($_POST['choice'])) : '';
+$voted_before = (string) $ir['voted'];
 // A player who never voted has '' here, which unserialize() turns into false (K24)
 $ir['voted'] = ($ir['voted'] !== '') ? unserialize($ir['voted'], ['allowed_classes' => false]) : [];
 if (!is_array($ir['voted']))
@@ -63,10 +71,20 @@ if ($_POST['choice'] && $_POST['poll'])
     $db->free_result($check_q);
     $ir['voted'][$_POST['poll']] = $_POST['choice'];
     $ser = $db->escape(serialize($ir['voted']));
+    // Record the vote only if the voted list is still what this request read, so two
+    // votes sent at once count once (A25 / B6)
+    $e_before = $db->escape($voted_before);
     $db->query(
             "UPDATE `users`
     		 SET `voted` = '$ser'
-    		 WHERE `userid` = $userid");
+    		 WHERE `userid` = $userid AND `voted` = '$e_before'");
+    if ($db->affected_rows() < 1)
+    {
+        echo "You've already voted in this poll.<br />
+		&gt; <a href='polling.php'>Back</a>";
+        $h->endpage();
+        exit;
+    }
     $db->query(
             "UPDATE `polls`
              SET `voted{$_POST['choice']}` = `voted{$_POST['choice']}` + 1,

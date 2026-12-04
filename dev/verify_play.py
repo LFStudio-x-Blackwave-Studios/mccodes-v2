@@ -153,7 +153,7 @@ def _():
     assert r, f"contact not added: {body(b)}"
     st, b = P.get("contactlist.php"); clean(b, "contactlist list")
     assert ENV["ADMIN_USER"] in b, "admin not shown in the list"
-    st, b = P.get(f"contactlist.php?action=remove&contact={r['cl_ID']}"); clean(b, "contactlist remove")
+    st, b = follow("contactlist.php", r"contactlist\.php\?action=remove"); clean(b, "contactlist remove")
     assert not one(f"select cl_ID from contactlist where cl_ID={r['cl_ID']}"), "contact not removed"
     st, b = P.get("mailbox.php"); clean(b, "mailbox")
     return "added admin, listed, removed; mailbox link target exists"
@@ -177,9 +177,9 @@ def _():
 @step("player: travel by monorail")
 def _():
     l0 = U("location")
-    st, b = P.get("monorail.php?to=2"); clean(b, "monorail")
+    st, b = follow("monorail.php", r"monorail\.php\?to=2&"); clean(b, "monorail")
     assert U("location") == "2", f"location {l0}->{U('location')}: {body(b)}"
-    st, b = P.get("monorail.php?to=1"); clean(b, "monorail back")
+    st, b = follow("monorail.php", r"monorail\.php\?to=1&"); clean(b, "monorail back")
     return f"location {l0}->2->{U('location')}"
 
 @step("player: estate list shows houses better than yours")
@@ -241,7 +241,7 @@ def _():
 @step("player: crystal temple refill energy")
 def _():
     setu("energy=1")
-    st, b = P.get("crystaltemple.php?spend=refill"); clean(b, "temple refill")
+    st, b = follow("crystaltemple.php", r"crystaltemple\.php\?spend=refill"); clean(b, "temple refill")
     if "Are you sure" in b or "confirm" in b.lower():
         st, b = P.get("crystaltemple.php?spend=refill2"); clean(b, "temple refill2")
     return f"energy {U('energy')}/{U('maxenergy')}: {body(b)[:120]}"
@@ -256,7 +256,7 @@ def _():
             st, b = P.submit(p, fs[0]["action"] or "", bet=10, number=5)
             clean(b, p + " play")
         elif p == "lucky.php":
-            st, b = P.get("lucky.php?open=1"); clean(b, "lucky open")
+            st, b = follow("lucky.php", r"lucky\.php\?open=1"); clean(b, "lucky open")
         out.append(f"{p}: {body(b)[:60]}")
     return " / ".join(out)
 

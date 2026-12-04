@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 # Basic config setting
 $cost_of_travel = 1000;
 # end
@@ -25,6 +32,7 @@ if (empty($_GET['to']))
 	Where would you like to travel today?
 	<br />
    	';
+    $travel_code = request_csrf_code('monorail');
     $q =
             $db->query(
                     "SELECT `cityid`, `cityname`, `citydesc`, `cityminlevel`
@@ -47,7 +55,7 @@ if (empty($_GET['to']))
 			<td>{$r['cityname']}</td>
 			<td>{$r['citydesc']}</td>
 			<td>{$r['cityminlevel']}</td>
-			<td><a href='monorail.php?to={$r['cityid']}'>Go</a></td>
+			<td><a href='monorail.php?to={$r['cityid']}&amp;verf={$travel_code}'>Go</a></td>
 		</tr>
    		";
     }
@@ -56,6 +64,15 @@ if (empty($_GET['to']))
 }
 else
 {
+    // Travel links carry a token (A15 / B12)
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('monorail', $_GET['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />
+        &gt; <a href="monorail.php">Back to the station</a>';
+        $h->endpage();
+        exit;
+    }
     if ($ir['money'] < $cost_of_travel)
     {
         echo 'You don\'t have enough money.';
@@ -78,15 +95,24 @@ else
         }
         else
         {
+            // Pay and move in one statement, only if the money is still there (A25 / B6)
             $db->query(
                     "UPDATE `users`
                      SET `money` = `money` - $cost_of_travel,
                      `location` = {$_GET['to']}
-                     WHERE `userid` = $userid");
-            $cityName = $db->fetch_single($q);
-            echo 'Congratulations, you paid '
-                    . money_formatter($cost_of_travel) . ' and travelled to '
-                    . $cityName . ' on the monorail!';
+                     WHERE `userid` = $userid AND `money` >= $cost_of_travel
+                     AND `location` != {$_GET['to']}");
+            if ($db->affected_rows() < 1)
+            {
+                echo 'You either don\'t have enough money or are already there.';
+            }
+            else
+            {
+                $cityName = $db->fetch_single($q);
+                echo 'Congratulations, you paid '
+                        . money_formatter($cost_of_travel) . ' and travelled to '
+                        . $cityName . ' on the monorail!';
+            }
         }
         $db->free_result($q);
     }

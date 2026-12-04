@@ -8,6 +8,13 @@ declare(strict_types=1);
  */
 global $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 echo '
 	<h3>Crystal Market</h3>
    ';
