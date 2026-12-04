@@ -51,6 +51,7 @@ if (isset($_POST['stat']) && $_POST['amnt'])
     else
     {
         $gain = 0;
+        $will_before = $ir['will'];
         for ($i = 0; $i < $_POST['amnt']; $i++)
         {
             $gain +=
@@ -66,9 +67,11 @@ if (isset($_POST['stat']) && $_POST['amnt'])
         {
             $gain /= 2;
         }
+        // Will goes down by what this training used, from its current value (A6)
+        $will_used = max($will_before - $ir['will'], 0);
         $db->query(
                 "UPDATE `users`
-                 SET `will` = {$ir['will']},
+                 SET `will` = IF(`will` > {$will_used}, `will` - {$will_used}, 0),
                  `energy` = `energy` - {$_POST['amnt']}
                  WHERE `userid` = $userid AND `energy` >= {$_POST['amnt']}");
         if ($db->affected_rows() < 1)

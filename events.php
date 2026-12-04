@@ -16,6 +16,15 @@ if (!isset($_GET['delete']))
 $_GET['delete'] = abs((int) $_GET['delete']);
 if ($_GET['delete'] > 0)
 {
+    // The Delete link carries a token (A15 / B12)
+    if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+            || !verify_csrf_code('events_delete', $_GET['verf']))
+    {
+        echo 'This action has been blocked for your security.<br />
+        &gt; <a href="events.php">Back</a>';
+        $h->endpage();
+        exit;
+    }
     $d_c =
             $db->query(
                     "SELECT COUNT(`evUSER`)
@@ -90,6 +99,7 @@ echo "
 &gt; <a href='events.php?delall=1'>Delete All Events</a>
 <hr />
    ";
+$delete_code = request_csrf_code('events_delete');
 $q =
         $db->query(
                 "SELECT `evTIME`, `evREAD`, `evTEXT`, `evID`
@@ -115,7 +125,7 @@ while ($r = $db->fetch_row($q))
     }
     echo "	</td>
 			<td>{$r['evTEXT']}</td>
-			<td><a href='events.php?delete={$r['evID']}'>Delete</a></td>
+			<td><a href='events.php?delete={$r['evID']}&amp;verf={$delete_code}'>Delete</a></td>
 		</tr>";
 }
 echo '</table>';

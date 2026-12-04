@@ -20,6 +20,9 @@ echo "
 			<th>Actions</th>
 		</tr>
    ";
+// Bust and bail are links, so they carry a token (A15 / B12)
+$bust_code = request_csrf_code('jailbust');
+$bail_code = request_csrf_code('jailbail');
 $q =
         $db->query(
             'SELECT `jail_reason`, `jail`, `level`, `username`, `userid`,
@@ -42,8 +45,8 @@ while ($r = $db->fetch_row($q))
 			<td>{$r['jail']} minutes</td>
 			<td>{$r['jail_reason']}</td>
 			<td>
-				[<a href='jailbust.php?ID={$r['userid']}'>Bust</a>]
-				[<a href='jailbail.php?ID={$r['userid']}'>Bail</a>]
+				[<a href='jailbust.php?ID={$r['userid']}&amp;verf={$bust_code}'>Bust</a>]
+				[<a href='jailbail.php?ID={$r['userid']}&amp;verf={$bail_code}'>Bail</a>]
 			</td>
 		</tr>
    ";

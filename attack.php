@@ -130,18 +130,50 @@ $_GET['wepid'] =
                 ? abs(intval($_GET['wepid'])) : '';
 // Each turn is a link, so it carries a token (M11). A turn without a valid one
 // is not played: mid-fight the player just picks a weapon again.
-$attack_retry = false;
+// The token is tied to the target (A14 / B8), so one from another fight doesn't work here.
 if ($_GET['wepid']
         && (!isset($_GET['verf']) || !is_string($_GET['verf'])
-            || !verify_csrf_code('attack', $_GET['verf'])))
+            || !verify_csrf_code('attack_' . $_GET['ID'], $_GET['verf'])))
 {
     echo 'That attack link has expired. Choose your weapon again.<br />';
-    $attack_retry = !empty($_SESSION['attacking']) || $ir['attacking'];
     $_GET['wepid'] = '';
     if (isset($_GET['nextstep']) && is_numeric($_GET['nextstep']))
     {
         $_GET['nextstep'] = max(0, (int) $_GET['nextstep'] - 2);
     }
+}
+// These checks run on every request, with or without a weapon (A14 / B8). Location and
+// gang hold on every turn; health and energy are checked when a fight starts.
+$fight_on = !empty($_SESSION['attacking']) || $ir['attacking'];
+$refusal = '';
+if (!$fight_on && $odata['hp'] < 5)
+{
+    $refusal = 'You can only attack those who have health.';
+}
+elseif ($ir['gang'] == $odata['gang'] && $ir['gang'] > 0)
+{
+    $refusal = 'You are in the same gang as ' . $odata['username']
+            . '! What are you smoking today dude!';
+}
+elseif (!$fight_on && $youdata['energy'] < $youdata['maxenergy'] / 2)
+{
+    $refusal = 'You can only attack someone when you have 50% energy.';
+}
+elseif ($youdata['location'] != $odata['location'])
+{
+    $refusal = 'You can only attack someone in the same location!';
+}
+if ($refusal !== '')
+{
+    if ($fight_on)
+    {
+        $_SESSION['attacking'] = 0;
+        $ir['attacking'] = 0;
+        $db->query($endattk_sql);
+    }
+    echo $refusal . '<br />&gt; <a href="index.php">Go Home</a>';
+    $h->endpage();
+    exit;
 }
 if ($_GET['wepid'])
 {
@@ -152,7 +184,7 @@ if ($_GET['wepid'])
     {
         $_GET['nextstep'] = 1;
     }
-    if ($_SESSION['attacking'] == 0 && $ir['attacking'] == 0)
+    if (!$fight_on)
     {
         if ($youdata['energy'] >= $youdata['maxenergy'] / 2)
         {
@@ -370,39 +402,14 @@ SQL;
         {
             $youdata['hp'] = 0;
             $_SESSION['attacklost'] = 1;
+            // attacklost.php acts only for the fight lost here, and with its token (A22 / B11)
+            $_SESSION['attacklost_id'] = (int) $_GET['ID'];
             $db->query("UPDATE `users` SET `hp` = 0 WHERE `userid` = $userid");
-            echo "<form action='attacklost.php?ID={$_GET['ID']}' method='post'><input type='submit' value='Continue' />";
+            echo "<form action='attacklost.php?ID={$_GET['ID']}' method='post'>"
+                    . request_csrf_html('attacklost_' . $_GET['ID'])
+                    . "<input type='submit' value='Continue' /></form>";
         }
     }
-}
-elseif ($attack_retry)
-{
-    // Fight already under way: fall through to the weapon links below
-}
-elseif ($odata['hp'] < 5)
-{
-    echo 'You can only attack those who have health.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($ir['gang'] == $odata['gang'] && $ir['gang'] > 0)
-{
-    echo 'You are in the same gang as ' . $odata['username']
-            . '! What are you smoking today dude!<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($youdata['energy'] < $youdata['maxenergy'] / 2)
-{
-    echo 'You can only attack someone when you have 50% energy.<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
-}
-elseif ($youdata['location'] != $odata['location'])
-{
-    echo 'You can only attack someone in the same location!<br />&gt; <a href="index.php">Go Home</a>';
-    $h->endpage();
-    exit;
 }
 echo '
 	</td>
@@ -427,7 +434,7 @@ else
    ';
     if ($db->num_rows($mw) > 0)
     {
-        $attack_code = request_csrf_code('attack');
+        $attack_code = request_csrf_code('attack_' . $_GET['ID']);
         while ($r = $db->fetch_row($mw))
         {
             if (!isset($_GET['nextstep']))

@@ -48,6 +48,14 @@ else
             $h->endpage();
             exit;
         }
+        // Use up the item first, then apply its effects as changes to the current
+        // values, so a request running at the same time can't be undone (A6)
+        if (!item_remove($userid, (int) $r['inv_itemid'], 1, (int) $_GET['ID']))
+        {
+            echo 'Invalid item ID';
+            $h->endpage();
+            exit;
+        }
         for ($enum = 1; $enum <= 3; $enum++)
         {
             if ($r["effect{$enum}_on"])
@@ -75,44 +83,42 @@ else
                 {
                     $inc = $einfo['inc_amount'];
                 }
+                $inc = (float) $inc;
+                $col = "`{$einfo['stat']}`";
                 if ($einfo['dir'] == 'pos')
                 {
                     if (in_array($einfo['stat'],
                             ['energy', 'will', 'brave', 'hp']))
                     {
-                        $ir[$einfo['stat']] =
-                                min($ir[$einfo['stat']] + $inc,
-                                        $ir['max' . $einfo['stat']]);
+                        $set_sql = "{$col} = LEAST({$col} + {$inc}, `max{$einfo['stat']}`)";
                     }
                     else
                     {
-                        $ir[$einfo['stat']] += $inc;
+                        $set_sql = "{$col} = {$col} + {$inc}";
                     }
                 }
                 else
                 {
-                    $ir[$einfo['stat']] = max($ir[$einfo['stat']] - $inc, 0);
+                    $set_sql = "{$col} = IF({$col} > {$inc}, {$col} - {$inc}, 0)";
                 }
-                $upd = $ir[$einfo['stat']];
                 if (in_array($einfo['stat'],
                         ['strength', 'agility', 'guard', 'labour', 'IQ']))
                 {
                     $db->query(
                             "UPDATE `userstats`
-                             SET `{$einfo['stat']}` = '{$upd}'
+                             SET {$set_sql}
                              WHERE `userid` = {$userid}");
                 }
                 else
                 {
                     $db->query(
                             "UPDATE `users`
-                             SET `{$einfo['stat']}` = '{$upd}'
+                             SET {$set_sql}
                              WHERE `userid` = {$userid}");
                 }
             }
         }
         echo $r['itmname'] . ' used successfully!';
-        item_remove($userid, (int)$r['inv_itemid'], 1);
     }
 }
 $h->endpage();

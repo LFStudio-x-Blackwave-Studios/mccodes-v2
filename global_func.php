@@ -875,40 +875,38 @@ function item_add(int|string $user, int|string $itemid, int|string $qty, int|str
 
 /**
  * Take away from a particular user a particular quantity of some item.<br />
- * If they don't have enough of that item to be taken, takes away any that they do have.
+ * Takes the whole quantity from one inventory row, or nothing at all. Each step is one
+ * conditional statement, so two requests at once can't both take the same item (A8 / B7).
  * @param int $user The user ID who is to lose the item
  * @param int $itemid The item ID which is to be taken
  * @param int $qty The item quantity to be taken
+ * @param int $invid [optional] If greater than zero, take it from this inventory row only
+ * @return bool Whether the items were taken
  */
-function item_remove(int|string $user, int|string $itemid, int|string $qty): void
+function item_remove(int|string $user, int|string $itemid, int|string $qty, int|string $invid = 0): bool
 {
     global $db;
-    [$user, $itemid, $qty] = [(int)$user, (int)$itemid, (int)$qty];
-    $q =
-            $db->query(
-                    "SELECT `inv_id`, `inv_qty`
-                     FROM `inventory`
-                     WHERE `inv_userid` = {$user}
-                     AND `inv_itemid` = {$itemid}
-                     LIMIT 1");
-    if ($db->num_rows($q) > 0)
+    [$user, $itemid, $qty, $invid] = [(int)$user, (int)$itemid, (int)$qty, (int)$invid];
+    if ($qty < 1)
     {
-        $r = $db->fetch_row($q);
-        if ($r['inv_qty'] > $qty)
-        {
-            $db->query(
-                    "UPDATE `inventory`
-                     SET `inv_qty` = `inv_qty` - {$qty}
-                     WHERE `inv_id` = {$r['inv_id']}");
-        }
-        else
-        {
-            $db->query(
-                    "DELETE FROM `inventory`
-            		 WHERE `inv_id` = {$r['inv_id']}");
-        }
+        return false;
     }
-    $db->free_result($q);
+    $where = "`inv_userid` = {$user} AND `inv_itemid` = {$itemid}"
+            . (($invid > 0) ? " AND `inv_id` = {$invid}" : '');
+    $db->query(
+            "UPDATE `inventory`
+             SET `inv_qty` = `inv_qty` - {$qty}
+             WHERE {$where} AND `inv_qty` > {$qty}
+             LIMIT 1");
+    if ($db->affected_rows() > 0)
+    {
+        return true;
+    }
+    $db->query(
+            "DELETE FROM `inventory`
+             WHERE {$where} AND `inv_qty` = {$qty}
+             LIMIT 1");
+    return $db->affected_rows() > 0;
 }
 
 /**

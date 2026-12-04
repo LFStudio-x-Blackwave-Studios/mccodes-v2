@@ -19,6 +19,15 @@ if ($ir['jail'])
 $_GET['ID'] =
         (isset($_GET['ID']) && is_numeric($_GET['ID']))
                 ? abs(intval($_GET['ID'])) : 0;
+// The jail's links carry a token (A15 / B12)
+if (!isset($_GET['verf']) || !is_string($_GET['verf'])
+        || !verify_csrf_code('jailbail', $_GET['verf']))
+{
+    echo 'This action has been blocked for your security.<br />
+    &gt; <a href="jail.php">Back to the jail</a>';
+    $h->endpage();
+    exit;
+}
 $jail_q =
         $db->query(
                 "SELECT `userid`, `jail`, `level`, `username`
@@ -49,16 +58,35 @@ if ($ir['money'] < $cost)
     exit;
 }
 
-echo "You successfully bailed {$r['username']} out of jail for $cf.<br />
-  &gt; <a href='jail.php'>Back</a>";
+// Take the money only if it is still there, then free the prisoner only if they
+// are still in jail, and give the money back if someone else freed them first (A9 / A25 / B6)
 $db->query(
         "UPDATE `users`
 		 SET `money` = `money` - {$cost}
-		 WHERE `userid` = $userid");
+		 WHERE `userid` = $userid AND `money` >= {$cost}");
+if ($db->affected_rows() < 1)
+{
+    echo "Sorry, you do not have enough money to bail out {$r['username']}."
+            . " You need {$cf}.";
+    $h->endpage();
+    exit;
+}
 $db->query(
         "UPDATE `users`
 		 SET `jail` = 0
-		 WHERE `userid` = {$r['userid']}");
+		 WHERE `userid` = {$r['userid']} AND `jail` > 0");
+if ($db->affected_rows() < 1)
+{
+    $db->query(
+            "UPDATE `users`
+    		 SET `money` = `money` + {$cost}
+    		 WHERE `userid` = $userid");
+    echo 'That user is not in jail!';
+    $h->endpage();
+    exit;
+}
+echo "You successfully bailed {$r['username']} out of jail for $cf.<br />
+  &gt; <a href='jail.php'>Back</a>";
 event_add($r['userid'],
     "<a href='viewuser.php?u={$ir['userid']}'>{$ir['username']}</a> bailed you out of jail.");
 $h->endpage();

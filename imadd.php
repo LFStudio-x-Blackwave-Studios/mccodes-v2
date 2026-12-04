@@ -52,7 +52,10 @@ if ($_POST['price'] && $_POST['QTY'] && $_GET['ID'])
     {
         $r = $db->fetch_row($q);
         $db->free_result($q);
-        if ($r['inv_qty'] < $_POST['QTY'])
+        // Take the items first; list them only if they were still there (A8 / B7)
+        if ($r['inv_qty'] < $_POST['QTY']
+                || !item_remove($userid, (int) $r['inv_itemid'], $_POST['QTY'],
+                        (int) $r['inv_id']))
         {
             echo 'You do not have enough of this item.';
             $h->endpage();
@@ -86,7 +89,6 @@ if ($_POST['price'] && $_POST['QTY'] && $_GET['ID'])
                      {$_POST['QTY']})");
         }
         $db->free_result($checkq);
-        item_remove($userid, (int) $r['inv_itemid'], $_POST['QTY']);
         $imadd_log =
                 $db->escape(
                         "{$ir['username']} added {$r['itmname']} "

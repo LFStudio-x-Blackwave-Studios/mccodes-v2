@@ -9,6 +9,13 @@ declare(strict_types=1);
 
 global $db, $ir, $userid, $h;
 require_once('globals.php');
+// explore.php links here, so the same rule applies: not while in jail or hospital (A21)
+if ($ir['jail'] > 0 || $ir['hospital'] > 0)
+{
+    echo 'This page cannot be accessed while in jail or hospital.';
+    $h->endpage();
+    exit;
+}
 echo "<h3>Battle Tent</h3>
 <b>Welcome to the battle tent! Here you can challenge NPCs for money.</b>
 <table width=100% cellspacing=1 class='table'>
