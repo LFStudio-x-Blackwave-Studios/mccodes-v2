@@ -490,8 +490,9 @@ function edit_item_form(): void
     $itemi = $db->fetch_row($d);
     $db->free_result($d);
     $csrf = request_csrf_html('staff_edititem2');
-    $itmname = addslashes($itemi['itmname']);
-    $itmdesc = addslashes($itemi['itmdesc']);
+    // addslashes() means nothing inside an HTML attribute: escape for HTML instead
+    $itmname = htmlspecialchars((string)$itemi['itmname'], ENT_QUOTES, 'ISO-8859-1');
+    $itmdesc = htmlspecialchars((string)$itemi['itmdesc'], ENT_QUOTES, 'ISO-8859-1');
     echo "
     <h3>Editing Item</h3>
     <form action='staff_items.php?action=edititemsub' method='post'>

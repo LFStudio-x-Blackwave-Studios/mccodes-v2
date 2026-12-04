@@ -698,6 +698,16 @@ function mass_jail(): void
         if (is_numeric($id) && abs((int) $id) > 0)
         {
             $safe_id = abs((int) $id);
+            // Same rule as the single-user fed jail: administrators are never fed-jailed from here
+            if (in_array($safe_id, $ju, true))
+            {
+                continue;
+            }
+            if (check_access('administrator', $safe_id))
+            {
+                echo 'Skipped ' . $safe_id . ': administrators cannot be fed-jailed, destaff them first.<br />';
+                continue;
+            }
             $db->query(
                     "INSERT INTO `fedjail`
                      VALUES(NULL, {$safe_id}, {$_POST['days']}, $userid,
@@ -706,8 +716,8 @@ function mass_jail(): void
                     "INSERT INTO `jaillogs`
                      VALUES(NULL, $userid, {$safe_id}, {$_POST['days']},
                      '{$_POST['reason']}', " . time() . ')');
-            echo 'User jailed : ' . $id . '<br />';
-            $ju[] = $id;
+            echo 'User jailed : ' . $safe_id . '<br />';
+            $ju[] = $safe_id;
         }
     }
     if (count($ju) > 0)

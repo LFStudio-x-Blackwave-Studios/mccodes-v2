@@ -115,12 +115,26 @@ class StaffRolesManagement
                 'message' => 'You didn\'t enter a valid name',
             ];
         }
+        // A role with the administrator permission can only be made, or changed, by an administrator
+        $existing = $role_id ? $this->getRole($role_id) : null;
+        if ($role_id && empty($existing)) {
+            return [
+                'type' => 'error',
+                'message' => 'The role you selected doesn\'t exist',
+            ];
+        }
+        if ((isset($_POST['administrator']) || !empty($existing['administrator'])) && !check_access('administrator')) {
+            return [
+                'type' => 'error',
+                'message' => 'Only an administrator can create or change a role with the administrator permission',
+            ];
+        }
         $conf = [
             'insert' => [
                 'cols' => ['name'],
                 'params' => ['\'' . $this->db->escape($_POST['name']) . '\''],
             ],
-            'update' => 'name = \'' . $this->db->escape($_POST['name']) . '\'',
+            'update' => 'name = \'' . $this->db->escape($_POST['name']) . '\',',
         ];
         foreach ($permission_columns as $column) {
             $_POST[$column]             = array_key_exists($column, $_POST) ? strip_tags(trim($_POST[$column])) : null;
@@ -129,7 +143,7 @@ class StaffRolesManagement
             $conf['update']             .= $column . ' = ' . (isset($_POST[$column]) ? 1 : 0) . ',';
         }
         $get_dupe = $this->db->query(
-            'SELECT COUNT(*) FROM staff_roles WHERE LOWER(name) = \'' . strtolower($_POST['name']) . '\'' . ($role_id ? ' AND id <> ' . $role_id : '')
+            'SELECT COUNT(*) FROM staff_roles WHERE LOWER(name) = \'' . $this->db->escape(strtolower($_POST['name'])) . '\'' . ($role_id ? ' AND id <> ' . $role_id : '')
         );
         if ($this->db->fetch_single($get_dupe)) {
             $this->db->free_result($get_dupe);
@@ -189,6 +203,12 @@ class StaffRolesManagement
             return [
                 'type' => 'error',
                 'message' => 'The role you selected doesn\'t exist',
+            ];
+        }
+        if (!empty($role['administrator']) && !check_access('administrator')) {
+            return [
+                'type' => 'error',
+                'message' => 'Only an administrator can remove a role with the administrator permission',
             ];
         }
         if (!array_key_exists('confirm', $_POST) || !$_POST['confirm']) {
@@ -283,7 +303,7 @@ class StaffRolesManagement
             ];
         }
         $get_role = $this->db->query(
-            'SELECT id, name FROM staff_roles WHERE id = ' . $_POST['role'],
+            'SELECT id, name, administrator FROM staff_roles WHERE id = ' . $_POST['role'],
         );
         $role     = $this->db->fetch_row($get_role);
         $this->db->free_result($get_role);
@@ -291,6 +311,13 @@ class StaffRolesManagement
             return [
                 'type' => 'error',
                 'message' => 'Role not found',
+            ];
+        }
+        // Granting or revoking an administrator role, or changing an administrator's roles, needs an administrator
+        if (($role['administrator'] || !staff_may_act_on($user['userid'])) && !check_access('administrator')) {
+            return [
+                'type' => 'error',
+                'message' => 'Only an administrator can grant or revoke the administrator role, or change an administrator\'s roles',
             ];
         }
         return [
@@ -352,7 +379,7 @@ class StaffRolesManagement
             'SELECT userid, username FROM users ORDER BY username'
         );
         while ($row = $this->db->fetch_row($get_users)) {
-            $ret .= '<option value="' . $row['userid'] . '">' . $row['username'] . '</option>';
+            $ret .= '<option value="' . $row['userid'] . '">' . htmlspecialchars((string)$row['username'], ENT_QUOTES, 'ISO-8859-1') . '</option>';
         }
         $this->db->free_result($get_users);
         return $ret;
@@ -366,7 +393,7 @@ class StaffRolesManagement
         $ret   = '';
         $roles = $this->getRoles();
         foreach ($roles as $id => $role) {
-            $ret .= '<option value="' . $id . '">' . $role['name'] . '</a>';
+            $ret .= '<option value="' . $id . '">' . htmlspecialchars((string)$role['name'], ENT_QUOTES, 'ISO-8859-1') . '</option>';
         }
         return $ret;
     }
@@ -402,7 +429,7 @@ class StaffRolesManagement
             'SELECT userid, username FROM users WHERE userid IN (SELECT userid FROM users_roles WHERE staff_role > 0) ORDER BY username'
         );
         while ($row = $this->db->fetch_row($get_users)) {
-            $ret .= '<option value="' . $row['userid'] . '">' . $row['username'] . '</option>';
+            $ret .= '<option value="' . $row['userid'] . '">' . htmlspecialchars((string)$row['username'], ENT_QUOTES, 'ISO-8859-1') . '</option>';
         }
         $this->db->free_result($get_users);
         return $ret;
@@ -431,7 +458,7 @@ class StaffRolesManagement
         foreach ($roles as $id => $role) {
             $ret .= strtr($template, [
                 '{{ROLE-ID}}' => $id,
-                '{{ROLE-NAME}}' => $role['name'],
+                '{{ROLE-NAME}}' => htmlspecialchars((string)$role['name'], ENT_QUOTES, 'ISO-8859-1'),
                 '{{ROLE-PERMISSIONS}}' => $this->expandPermissions($role),
             ]);
         }
@@ -474,7 +501,7 @@ class StaffRolesManagement
         $template = file_get_contents($this->viewPath . '/staff-roles/role-upsert.html');
         echo strtr($template, [
             '{{ROLE-ID}}' => $role['id'] ?? '',
-            '{{ROLE-NAME}}' => $role['name'] ?? '',
+            '{{ROLE-NAME}}' => htmlspecialchars((string)($role['name'] ?? ''), ENT_QUOTES, 'ISO-8859-1'),
             '{{ROLE-PERMISSIONS}}' => $this->upsertRolePermissionsForm($role),
             '{{BTN-ACTION}}' => $role_id ? 'Edit' : 'Add',
             '{{FORM-ACTION}}' => $role_id ? 'staff_roles.php?action=edit&id=' . $role_id : 'staff_roles.php?action=add',
@@ -529,7 +556,7 @@ class StaffRolesManagement
         $role     = $this->getRole($role_id);
         $template = file_get_contents($this->viewPath . '/staff-roles/role-remove.html');
         echo strtr($template, [
-            '{{ROLE-NAME}}' => $role['name'],
+            '{{ROLE-NAME}}' => htmlspecialchars((string)$role['name'], ENT_QUOTES, 'ISO-8859-1'),
             '{{FORM-ACTION}}' => 'staff_roles.php?action=remove&id=' . $role['id'],
             '</form>' => request_csrf_html('staff_roles_remove') . '</form>',
         ]);

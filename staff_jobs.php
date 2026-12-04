@@ -72,6 +72,9 @@ function process_jobs_post_data(): void
                 $_POST['jrNAME']))
             ? $db->escape(strip_tags(stripslashes($_POST['jrNAME'])))
             : '';
+    $_POST['jrJOB'] =
+        (isset($_POST['jrJOB']) && is_numeric($_POST['jrJOB']))
+            ? abs(intval($_POST['jrJOB'])) : '';
     $_POST['jrPAY'] =
         (isset($_POST['jrPAY']) && is_numeric($_POST['jrPAY']))
             ? abs(intval($_POST['jrPAY'])) : '';

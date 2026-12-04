@@ -70,7 +70,7 @@ Fix: the inserts give those columns `''`.
 
 Evidence: log-in redirected to `https://127.0.0.1:4577/loggedin.php` on an http install. The PayPal buttons sent `notify_url=https://…/ipn_donator.php`.
 
-Fix: a new `game_url_scheme()` in `global_func.php` uses the scheme the request came in on, including behind a TLS proxy that sets `X-Forwarded-Proto`.
+Fix: a new `game_url_scheme()` in `global_func.php` uses the scheme the request came in on, including behind a TLS proxy that sets `X-Forwarded-Proto`. Since the second audit, the log-in, logout, logged-out and verification redirects are relative and need no scheme at all ([audit2-staff.md](security-fixes/audit2-staff.md)).
 
 ### K4: type errors from database values
 

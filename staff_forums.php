@@ -165,11 +165,11 @@ function edit_forum_configure(): void
         	<input type="hidden" name="step" value="2" />
         	<input type="hidden" name="id" value="' . $_POST['id']
         . '" />
-        	Name: <input type="text" name="name" value="' . $old['ff_name']
+        	Name: <input type="text" name="name" value="' . htmlspecialchars((string)$old['ff_name'], ENT_QUOTES, 'ISO-8859-1')
         . '" />
         <br />
         	Description: <input type="text" name="desc" value="'
-        . $old['ff_desc']
+        . htmlspecialchars((string)$old['ff_desc'], ENT_QUOTES, 'ISO-8859-1')
         . '" />
         <br />
         Authorization: <input type="radio" name="auth" value="public" '

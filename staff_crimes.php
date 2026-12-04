@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 global $ir, $h;
 require_once('sglobals.php');
+require_once __DIR__ . '/lib/crime_formula.php';
 if (!check_access('manage_crimes')) {
     echo 'You cannot access this area.
     <br />&gt; <a href="index.php">Go Home</a>';
@@ -78,6 +79,7 @@ function new_crime_form(): void
     	Brave Cost (1-9 chars only): <input type='text' name='brave' />
     <br />
     	Success % Formula: <input type='text' name='percform' value='((WILL*0.8)/2.5)+(LEVEL/4)' />
+    	(numbers, + - * / ( ) and LEVEL, CRIMEXP, EXP, WILL, IQ only)
     <br />
     	Success Money (1-9 chars only): <input type='text' name='money' />
     <br />
@@ -150,6 +152,11 @@ function new_crime_submit(): void
         exit;
     }
     staff_csrf_stdverify('staff_newcrime', 'staff_crimes.php?action=newcrime');
+    if (!crime_formula_is_valid($_POST['percform'])) {
+        echo crime_formula_refused('staff_crimes.php?action=newcrime');
+        $h->endpage();
+        exit;
+    }
     if (!empty($_POST['item'])) {
         $qi          =
             $db->query(
@@ -231,6 +238,10 @@ function edit_crime_form(): void
     }
     $itemi = $db->fetch_row($d);
     $db->free_result($d);
+    // Text one staff member saved is shown to the next one who edits it: escape it for the form
+    foreach (['crimeNAME', 'crimePERCFORM', 'crimeITEXT', 'crimeSTEXT', 'crimeFTEXT', 'crimeJTEXT', 'crimeJREASON'] as $k) {
+        $itemi[$k] = htmlspecialchars((string)$itemi[$k], ENT_QUOTES, 'ISO-8859-1');
+    }
     $csrf = request_csrf_html('staff_editcrime2');
     echo "
     <h3>Editing Crime</h3>
@@ -248,10 +259,10 @@ function edit_crime_form(): void
     <br />
     	Success Item: "
         . item2_dropdown('crimeSUCCESSITEM',
-            $itemi['crimeSUCCESSITEM']) . '
+            (int)$itemi['crimeSUCCESSITEM']) . '
     <br />
     	Group: '
-        . crimegroup_dropdown('crimeGROUP', $itemi['crimeGROUP'])
+        . crimegroup_dropdown('crimeGROUP', (int)$itemi['crimeGROUP'])
         . "
     <br />
     	Initial Text: <textarea rows='4' cols='40' name='crimeITEXT'>{$itemi['crimeITEXT']}</textarea>
@@ -345,7 +356,10 @@ function edit_crime_sub(): void
     $_POST['crimeXP']          =
         (isset($_POST['crimeXP']) && is_numeric($_POST['crimeXP']))
             ? abs(intval($_POST['crimeXP'])) : '';
-    if (empty($_POST['crimeNAME']) || empty($_POST['crimeBRAVE'])
+    $_POST['crimeID']          =
+        (isset($_POST['crimeID']) && is_numeric($_POST['crimeID']))
+            ? abs(intval($_POST['crimeID'])) : 0;
+    if (empty($_POST['crimeID']) || empty($_POST['crimeNAME']) || empty($_POST['crimeBRAVE'])
         || empty($_POST['crimePERCFORM'])
         || $_POST['crimeSUCCESSMUNY'] === ''
         || $_POST['crimeSUCCESSCRYS'] === ''
@@ -361,6 +375,11 @@ function edit_crime_sub(): void
     }
     staff_csrf_stdverify('staff_editcrime2',
         'staff_crimes.php?action=editcrime');
+    if (!crime_formula_is_valid($_POST['crimePERCFORM'])) {
+        echo crime_formula_refused('staff_crimes.php?action=editcrime');
+        $h->endpage();
+        exit;
+    }
     if (!empty($_POST['crimeSUCCESSITEM'])) {
         $qi          =
             $db->query(
@@ -861,9 +880,20 @@ function reorder_crimegroups(): void
         staff_csrf_stdverify('staff_reorder_crimegroups',
             'staff_crimes.php?action=reorder');
         unset($_POST['verf']);
+        // Only orderN => number pairs, both as whole numbers (the keys used to go into SQL as sent)
+        $orders = [];
+        foreach ($_POST as $k => $v) {
+            if (!is_string($k) || !preg_match('/^order([0-9]+)$/', $k, $km)
+                || !is_string($v) || !ctype_digit($v)) {
+                echo 'Invalid group.<br />
+                &gt; <a href="staff_crimes.php?action=reorder">Go Back</a>';
+                $h->endpage();
+                exit;
+            }
+            $orders[(int)$km[1]] = (int)$v;
+        }
         $used = [];
-        foreach ($_POST as $v) {
-            $v = (isset($v) && is_numeric($v)) ? abs(intval($v)) : '';
+        foreach ($orders as $v) {
             if (empty($v)) {
                 echo 'Invalid group.<br />
                 &gt; <a href="staff_crimes.php?action=reorder">Go Back</a>';
@@ -893,8 +923,7 @@ function reorder_crimegroups(): void
             exit;
         }
         $db->free_result($c_g);
-        foreach ($_POST as $k => $v) {
-            $cg = str_replace('order', '', $k);
+        foreach ($orders as $cg => $v) {
             $db->query(
                 "UPDATE `crimegroups`
                      SET `cgORDER` = {$v}
@@ -951,6 +980,18 @@ function reorder_crimegroups(): void
 		</table>
    		";
     }
+}
+
+/**
+ * The message for a success formula staff_crimes.php won't save.
+ * @param string $back
+ * @return string
+ */
+function crime_formula_refused(string $back): string
+{
+    return 'The success % formula may only use numbers, + - * / ( ) and the names
+    LEVEL, CRIMEXP, EXP, WILL and IQ, for example ((WILL*0.8)/2.5)+(LEVEL/4).<br />
+    &gt; <a href="' . $back . '">Go back</a>';
 }
 
 $h->endpage();

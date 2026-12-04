@@ -330,6 +330,7 @@ function edit_user_form(): void
         $h->endpage();
         exit;
     }
+    staff_users_admin_guard($_POST['user'], 'staff_users.php?action=edituser');
     $d =
             $db->query(
                     "SELECT `hospreason`, `jail_reason`, `username`,
@@ -446,6 +447,7 @@ function edit_user_sub(): void
     $_POST['userid'] =
             (isset($_POST['userid']) && is_numeric($_POST['userid']))
                     ? abs(intval($_POST['userid'])) : 0;
+    staff_users_admin_guard($_POST['userid'], 'staff_users.php?action=edituser');
     $_POST['username'] =
             (isset($_POST['username'])
                     && preg_match(
@@ -707,7 +709,7 @@ function deluser(): void
             $h->endpage();
             exit;
         }
-
+        staff_users_admin_guard($_POST['user'], 'staff_users.php?action=deluser');
         $d =
                 $db->query(
                         'SELECT `username`
@@ -761,6 +763,7 @@ function deluser(): void
             $h->endpage();
             exit;
         }
+        staff_users_admin_guard($_POST['userid'], 'staff_users.php?action=deluser');
         if ($_POST['yesorno'] == 'No')
         {
             echo '
@@ -800,6 +803,10 @@ function deluser(): void
         $db->query(
                 'DELETE FROM `fedjail`
                  WHERE `fed_userid` = ' . $_POST['userid']);
+        // A deleted player keeps no staff roles (they would pass to a new account given the same id)
+        $db->query(
+                'DELETE FROM `users_roles`
+                 WHERE `userid` = ' . $_POST['userid']);
         stafflog_add(
                 'Deleted User ' . $username . ' [' . $_POST['userid'] . ']');
         echo 'User ' . $username
@@ -964,10 +971,10 @@ function inv_delete(): void
     }
     $d =
             $db->query(
-                    'SELECT COUNT(`inv_id`)
+                    'SELECT `inv_userid`
                      FROM `inventory`
                      WHERE `inv_id` = ' . $_POST['ID']);
-    if ($db->fetch_single($d) == 0)
+    if ($db->num_rows($d) == 0)
     {
         $db->free_result($d);
         echo '
@@ -978,7 +985,9 @@ function inv_delete(): void
         $h->endpage();
         exit;
     }
+    $inv_owner = (int)$db->fetch_single($d);
     $db->free_result($d);
+    staff_users_admin_guard($inv_owner, 'staff_users.php?action=invbeg');
     $db->query(
             'DELETE FROM `inventory`
     		 WHERE `inv_id` = ' . $_POST['ID']);
@@ -1250,6 +1259,7 @@ function forcelogout(): void
     {
         staff_csrf_stdverify('staff_forcelogout',
                 'staff_users.php?action=forcelogout');
+        staff_users_admin_guard($_POST['userid'], 'staff_users.php?action=forcelogout');
         $d =
                 $db->query(
                         'SELECT COUNT(`userid`)
@@ -1354,4 +1364,23 @@ function report_clear(): void
     $h->endpage();
     exit;
 }
+/**
+ * Stops here unless the current user may act on this account: only administrators may edit,
+ * delete or log out an account that has the administrator permission.
+ * @param int|string $target
+ * @param string $back
+ * @return void
+ */
+function staff_users_admin_guard(int|string $target, string $back): void
+{
+    global $h;
+    if (!empty($target) && !staff_may_act_on($target))
+    {
+        echo 'Only an administrator can do this to an administrator\'s account.<br />
+        &gt; <a href="' . $back . '">Go Back</a>';
+        $h->endpage();
+        exit;
+    }
+}
+
 $h->endpage();

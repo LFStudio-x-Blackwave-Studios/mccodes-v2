@@ -37,6 +37,13 @@ if (empty($_POST['ID']) || empty($_POST['staffnotes'])) {
     $h->endpage();
     exit;
 }
+// Notes on an administrator's account are for administrators to change
+if (!staff_may_act_on($_POST['ID'])) {
+    echo 'Only an administrator can change the notes on an administrator\'s account.
+    <br />&gt; <a href="index.php">Go Home</a>';
+    $h->endpage();
+    exit;
+}
 $q =
     $db->query(
         "SELECT `staffnotes`
