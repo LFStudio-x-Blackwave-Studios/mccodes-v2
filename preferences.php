@@ -371,6 +371,7 @@ function forum_change(): void
     global $ir;
     $code = request_csrf_code('prefs_forumchange');
     $avatar = htmlspecialchars($ir['forums_avatar'], ENT_QUOTES, 'ISO-8859-1');
+    $signature = htmlspecialchars((string)$ir['forums_signature'], ENT_QUOTES, 'ISO-8859-1');
     echo "
 	<h3>Forum Info Change</h3>
 	Please note that the avatar must be externally hosted,
@@ -381,7 +382,7 @@ function forum_change(): void
     	Avatar: <input type='text' name='forums_avatar' value='{$avatar}' />
     	<br />
     	Signature (you may use BBcode):
-    		<textarea rows='10' cols='50' name='forums_signature'>{$ir['forums_signature']}</textarea>
+    		<textarea rows='10' cols='50' name='forums_signature'>{$signature}</textarea>
     	<br />
         <input type='hidden' name='verf' value='{$code}' />
     	<input type='submit' value='Change Info' />
