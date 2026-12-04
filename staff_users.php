@@ -250,12 +250,13 @@ function new_user_submit(): void
              (`username`, `login_name`, `userpass`, `level`, `money`,
              `crystals`, `donatordays`, `user_level`, `energy`, `maxenergy`,
              `will`, `maxwill`, `brave`, `maxbrave`, `hp`, `maxhp`, `location`,
-             `gender`,`signedup`, `email`, `bankmoney`, `pass_salt`)
+             `gender`,`signedup`, `email`, `bankmoney`, `pass_salt`,
+             `display_pic`, `staffnotes`, `voted`, `user_notepad`)
              VALUES( '{$_POST['username']}', '{$_POST['login_name']}',
              '{$e_encpsw}', $level, $money, $crystals, $donator, $ulevel,
              $energy, $energy, 100, 100, $brave, $brave, $hp, $hp, 1,
              '{$_POST['gender']}', " . time()
-                    . ", '{$_POST['email']}', -1, '{$e_salt}')");
+                    . ", '{$_POST['email']}', -1, '{$e_salt}', '', '', '', '')");
     $i = $db->insert_id();
     $db->query(
             "INSERT INTO `userstats`
@@ -939,7 +940,8 @@ function inv_user_view(): void
 function inv_delete(): void
 {
     global $db, $h;
-    if (!check_access('manage_user_inventory'))
+    // There is no manage_user_inventory permission, so this refused everyone
+    if (!check_access('manage_users'))
     {
         echo 'You cannot access this area.<br />
         &gt; <a href="staff.php">Go Back</a>';
@@ -1214,7 +1216,7 @@ function reports_view(): void
 			<td>" . htmlentities($r['prTEXT'], ENT_QUOTES, 'ISO-8859-1')
                 . "</td>
 			<td>
-				<form action='staff_users.php?action=repclear'>
+				<form action='staff_users.php?action=repclear' method='post'>
 					<input type='hidden' name='ID' value='{$r['prID']}' />
 	                {$csrf}
 					<input type='submit' value='Clear' />
@@ -1232,8 +1234,9 @@ function reports_view(): void
  */
 function forcelogout(): void
 {
-    global $db, $ir, $h;
-    if ($ir['user_level'] != 2)
+    global $db, $h;
+    // The staff menu offers this to manage_users holders, so check the same permission
+    if (!check_access('manage_users'))
     {
         echo 'You cannot access this area.<br />
         &gt; <a href="staff.php">Go Back</a>';
@@ -1299,8 +1302,8 @@ function forcelogout(): void
  */
 function report_clear(): void
 {
-    global $db, $ir, $h;
-    if (!in_array($ir['user_level'], [2, 3]))
+    global $db, $h;
+    if (!check_access('manage_player_reports'))
     {
         echo 'You cannot access this area.<br />
         &gt; <a href="staff.php">Go Back</a>';

@@ -128,7 +128,7 @@ if ($fp) {
                     "UPDATE `users` AS `u`
                          LEFT JOIN `userstats` AS `us`
                          ON `u`.`userid` = `us`.`userid`
-                         SET `us`.`IQ` = `us`.`IQ` + 50,
+                         SET `us`.`IQ` = `us`.`IQ` + 120,
                          `u`.`donatordays` = `u`.`donatordays` + 30
                          WHERE `u`.`userid` = {$for}");
                 $d = 30;

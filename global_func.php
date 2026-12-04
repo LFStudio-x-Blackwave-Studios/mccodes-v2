@@ -46,8 +46,10 @@ function money_formatter(int|float|string $muny, string $symb = '$'): string
  * Not specifying this or setting it to -1 makes the first item type alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function itemtype_dropdown(string $ddname = 'item_type', int $selected = -1): string
+function itemtype_dropdown(string $ddname = 'item_type', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -85,8 +87,10 @@ function itemtype_dropdown(string $ddname = 'item_type', int $selected = -1): st
  * Not specifying this or setting it to -1 makes the first item alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function item_dropdown(string $ddname = 'item', int $selected = -1): string
+function item_dropdown(string $ddname = 'item', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -124,8 +128,10 @@ function item_dropdown(string $ddname = 'item', int $selected = -1): string
  * Not specifying this or setting it to a number less than 1 makes "None" selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function item2_dropdown(string $ddname = 'item', int $selected = -1): string
+function item2_dropdown(string $ddname = 'item', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -162,8 +168,10 @@ function item2_dropdown(string $ddname = 'item', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first item alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function location_dropdown(string $ddname = 'location', int $selected = -1): string
+function location_dropdown(string $ddname = 'location', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -201,8 +209,10 @@ function location_dropdown(string $ddname = 'location', int $selected = -1): str
  * Not specifying this or setting it to -1 makes the first shop alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function shop_dropdown(string $ddname = 'shop', int $selected = -1): string
+function shop_dropdown(string $ddname = 'shop', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -240,8 +250,10 @@ function shop_dropdown(string $ddname = 'shop', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first user alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function user_dropdown(string $ddname = 'user', int $selected = -1): string
+function user_dropdown(string $ddname = 'user', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -279,8 +291,10 @@ function user_dropdown(string $ddname = 'user', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first bot alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function challengebot_dropdown(string $ddname = 'bot', int $selected = -1): string
+function challengebot_dropdown(string $ddname = 'bot', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -320,8 +334,10 @@ function challengebot_dropdown(string $ddname = 'bot', int $selected = -1): stri
  * Not specifying this or setting it to -1 makes the first user alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function fed_user_dropdown(string $ddname = 'user', int $selected = -1): string
+function fed_user_dropdown(string $ddname = 'user', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -360,8 +376,10 @@ function fed_user_dropdown(string $ddname = 'user', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first user alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function mailb_user_dropdown(string $ddname = 'user', int $selected = -1): string
+function mailb_user_dropdown(string $ddname = 'user', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -400,8 +418,10 @@ function mailb_user_dropdown(string $ddname = 'user', int $selected = -1): strin
  * Not specifying this or setting it to -1 makes the first user alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function forumb_user_dropdown(string $ddname = 'user', int $selected = -1): string
+function forumb_user_dropdown(string $ddname = 'user', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -440,8 +460,10 @@ function forumb_user_dropdown(string $ddname = 'user', int $selected = -1): stri
  * Not specifying this or setting it to -1 makes the first job alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function job_dropdown(string $ddname = 'job', int $selected = -1): string
+function job_dropdown(string $ddname = 'job', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -479,8 +501,10 @@ function job_dropdown(string $ddname = 'job', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first job's first job rank alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function jobrank_dropdown(string $ddname = 'jobrank', int $selected = -1): string
+function jobrank_dropdown(string $ddname = 'jobrank', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -520,8 +544,10 @@ function jobrank_dropdown(string $ddname = 'jobrank', int $selected = -1): strin
  * Not specifying this or setting it to -1 makes the first house alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function house_dropdown(string $ddname = 'house', int $selected = -1): string
+function house_dropdown(string $ddname = 'house', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -560,8 +586,10 @@ function house_dropdown(string $ddname = 'house', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first house alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function house2_dropdown(string $ddname = 'house', int $selected = -1): string
+function house2_dropdown(string $ddname = 'house', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -599,8 +627,10 @@ function house2_dropdown(string $ddname = 'house', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first course alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function course_dropdown(string $ddname = 'course', int $selected = -1): string
+function course_dropdown(string $ddname = 'course', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -638,8 +668,10 @@ function course_dropdown(string $ddname = 'course', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first crime alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function crime_dropdown(string $ddname = 'crime', int $selected = -1): string
+function crime_dropdown(string $ddname = 'crime', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -678,8 +710,10 @@ function crime_dropdown(string $ddname = 'crime', int $selected = -1): string
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
 function crimegroup_dropdown(string $ddname = 'crimegroup',
-                             int    $selected = -1): string
+                             int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -716,9 +750,11 @@ function crimegroup_dropdown(string $ddname = 'crimegroup',
  * @param string $text The event's text. This should be fully sanitized for HTML, but not pre-escaped for database insertion.
  * @return int 1
  */
-function event_add(int $userid, string $text): int
+function event_add(int|string $userid, string $text): int
 {
     global $db;
+    // Ids often come straight from DB rows, which are strings
+    $userid = (int)$userid;
     $text = $db->escape($text);
     $db->query(
             "INSERT INTO `events`
@@ -793,9 +829,11 @@ function get_rank(int|float $stat, string $mykey): int
  * @param int $notid [optional] If specified and greater than zero, prevents the item given's<br />
  * database entry combining with inventory id $notid.
  */
-function item_add(int $user, int $itemid, int $qty, int $notid = 0): void
+function item_add(int|string $user, int|string $itemid, int|string $qty, int|string $notid = 0): void
 {
     global $db;
+    // Ids and quantities often come straight from DB rows, which are strings
+    [$user, $itemid, $qty, $notid] = [(int)$user, (int)$itemid, (int)$qty, (int)$notid];
     if ($notid > 0)
     {
         $q =
@@ -842,9 +880,10 @@ function item_add(int $user, int $itemid, int $qty, int $notid = 0): void
  * @param int $itemid The item ID which is to be taken
  * @param int $qty The item quantity to be taken
  */
-function item_remove(int $user, int $itemid, int $qty): void
+function item_remove(int|string $user, int|string $itemid, int|string $qty): void
 {
     global $db;
+    [$user, $itemid, $qty] = [(int)$user, (int)$itemid, (int)$qty];
     $q =
             $db->query(
                     "SELECT `inv_id`, `inv_qty`
@@ -879,8 +918,10 @@ function item_remove(int $user, int $itemid, int $qty): void
  * Not specifying this or setting it to -1 makes the first forum alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function forum_dropdown(string $ddname = 'forum', int $selected = -1): string
+function forum_dropdown(string $ddname = 'forum', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -918,8 +959,10 @@ function forum_dropdown(string $ddname = 'forum', int $selected = -1): string
  * Not specifying this or setting it to -1 makes the first forum alphabetically be selected.
  * @return string The HTML code for the listbox, to be inserted in a form.
  */
-function forum2_dropdown(string $ddname = 'forum', int $selected = -1): string
+function forum2_dropdown(string $ddname = 'forum', int|string|null $selected = -1): string
 {
+    // Callers pass ids straight from DB rows or forms, which are strings
+    $selected = (int)($selected ?? -1);
     global $db;
     $ret = "<select name='$ddname' type='dropdown'>";
     $q =
@@ -1078,6 +1121,19 @@ function encode_password(string $password, string $salt, bool $already_md5 = fal
 function generate_pass_salt(): string
 {
     return substr(md5((string)microtime(true)), 0, 8);
+}
+
+/**
+ * http or https, whichever the visitor used, so redirects keep the scheme the game is served on.
+ * Behind a TLS-terminating proxy, X-Forwarded-Proto: https counts as https.
+ * @return string
+ */
+function game_url_scheme(): string
+{
+    $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
+                || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
+    return $is_https ? 'https' : 'http';
 }
 
 /**
@@ -1260,9 +1316,22 @@ function get_site_settings(): array
     return $set;
 }
 
-function userBox(int|string $target_id): string
+/**
+ * [userbox]N[/userbox] in BBCode: a link to player N's profile.
+ * The BBCode engine passes the regex match, so the id is in $target[1].
+ * @param array|int|string $target
+ * @return string
+ */
+function userBox(array|int|string $target): string
 {
-    return $target_id;
+    global $db;
+    $id = (int)(is_array($target) ? ($target[1] ?? 0) : $target);
+    $name = $id > 0 ? $db->fetch_single($db->query("SELECT `username` FROM `users` WHERE `userid` = {$id}")) : null;
+    if (!$name)
+    {
+        return '[unknown user]';
+    }
+    return "<a href='viewuser.php?u={$id}'>" . htmlspecialchars((string)$name, ENT_QUOTES, 'UTF-8') . '</a>';
 }
 
 /**
@@ -1270,7 +1339,7 @@ function userBox(int|string $target_id): string
  * @param int|null $target_id
  * @return bool
  */
-function check_access(string|array $permissions, ?int $target_id = null): bool
+function check_access(string|array $permissions, int|string|null $target_id = null): bool
 {
     global $db, $userid;
     // We want an array
@@ -1282,7 +1351,7 @@ function check_access(string|array $permissions, ?int $target_id = null): bool
         return strtolower(str_replace([' ', '-'], '_', $permission));
     }, $permissions);
     // If target_id isn't provided, use the current user
-    $target_id ??= (int)$userid;
+    $target_id = (int)($target_id ?? $userid);
     // Get the target's roles
     $get_user_roles = $db->query(
         'SELECT staff_role FROM users_roles WHERE userid = '.$target_id,

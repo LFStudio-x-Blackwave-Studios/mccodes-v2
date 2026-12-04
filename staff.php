@@ -38,6 +38,11 @@ function manually_fire_cron(): void
             $h->endpage();
             exit;
         }
+        // Staff are already checked above, so skip the crontab secret. Cronless mode defines this
+        // itself; with real crontabs it was missing and the handler answered "Access denied".
+        if (!defined('CRON_OVERRIDE')) {
+            define('CRON_OVERRIDE', true);
+        }
         require_once __DIR__.'/crons/CronHandler.php';
         (CronHandler::getInstance($db))->run($_POST['cron'], 1);
         stafflog_add('Manually fired cron: '.$_POST['cron']);
@@ -99,6 +104,11 @@ function display_basic_settings_form(): void
 {
     global $set;
     $csrf               = request_csrf_html('staff_basicset');
+    // item_dropdown() has no empty choice, so a game with no will potion item yet (0)
+    // would silently save the first item in the list. Offer "None" first.
+    $willp_dropdown     = str_replace("type='dropdown'>",
+        "type='dropdown'>\n<option value='0'>None</option>",
+        item_dropdown('willp_item', (int)$set['willp_item']));
     $idempotent_options = [
         0 => 'Off',
         1 => 'On',
@@ -127,7 +137,7 @@ function display_basic_settings_form(): void
             Energy Refill Price (crystals): <input type='text' name='ct_refillprice' value='{$set['ct_refillprice']}' /><br />
             IQ per crystal: <input type='text' name='ct_iqpercrys' value='{$set['ct_iqpercrys']}' /><br />
             Money per crystal: <input type='text' name='ct_moneypercrys' value='{$set['ct_moneypercrys']}' /><br />
-            Will Potion Item: " . item_dropdown('willp_item', $set['willp_item']) . "<br />
+            Will Potion Item: " . $willp_dropdown . "<br />
             {$csrf}
             <input type='submit' value='Update Settings' />
         </form>";

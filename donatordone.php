@@ -21,7 +21,7 @@ if ($_GET['action'] == 'cancel')
 }
 elseif ($_GET['action'] == 'done')
 {
-    if (!$_GET['tx'])
+    if (empty($_GET['tx']))
     {
         echo 'Get a life.';
         $h->endpage();

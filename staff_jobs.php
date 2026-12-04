@@ -104,8 +104,7 @@ function newjob(): void
     process_jobs_post_data();
     if (!empty($_POST['jNAME']) && !empty($_POST['jDESC'])
             && !empty($_POST['jOWNER']) && !empty($_POST['jrNAME'])
-            && !empty($_POST['jrPAY']) && !empty($_POST['jrSTRN'])
-            && !empty($_POST['jrLABOURN']) && !empty($_POST['jrIQN']))
+            && !empty($_POST['jrPAY']))
     {
         staff_csrf_stdverify('staff_newjob', 'staff_jobs.php?action=newjob');
         $db->query(
@@ -305,8 +304,7 @@ function newjobrank(): void
     global $db, $h;
     process_jobs_post_data();
     if (!empty($_POST['jrNAME']) && !empty($_POST['jrJOB'])
-            && !empty($_POST['jrPAY']) && !empty($_POST['jrSTRN'])
-            && !empty($_POST['jrLABOURN']) && !empty($_POST['jrIQN']))
+            && !empty($_POST['jrPAY']))
     {
         staff_csrf_stdverify('staff_newjobrank',
                 'staff_jobs.php?action=newjobrank');
@@ -375,9 +373,7 @@ function jobrankedit(): void
                     ? abs(intval($_POST['jrID'])) : '';
     process_jobs_post_data();
     if (!empty($_POST['jrID']) && !empty($_POST['jrNAME'])
-            && !empty($_POST['jrJOB']) && !empty($_POST['jrPAY'])
-            && !empty($_POST['jrSTRN']) && !empty($_POST['jrLABOURN'])
-            && !empty($_POST['jrIQN']))
+            && !empty($_POST['jrJOB']) && !empty($_POST['jrPAY']))
     {
         staff_csrf_stdverify('staff_editjobrank2',
                 'staff_jobs.php?action=jobrankedit');

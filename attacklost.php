@@ -18,7 +18,7 @@ $_SESSION['attacking'] = 0;
 $_SESSION['attacklost'] = 0;
 $od =
         $db->query(
-                "SELECT `username`, `level`, `gang` FROM `users` WHERE `userid` = {$_GET['ID']}");
+                "SELECT `userid`, `username`, `level`, `gang` FROM `users` WHERE `userid` = {$_GET['ID']}");
 if ($db->num_rows($od) > 0)
 {
     $r = $db->fetch_row($od);

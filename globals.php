@@ -23,9 +23,10 @@ require 'lib/basic_error_handler.php';
 set_error_handler('error_php');
 require 'global_func.php';
 $domain = determine_game_urlbase();
+$game_scheme = game_url_scheme();
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] == 0)
 {
-    $login_url = "https://{$domain}/login.php";
+    $login_url = "{$game_scheme}://{$domain}/login.php";
     header("Location: {$login_url}");
     exit;
 }
@@ -99,14 +100,14 @@ if ($ir['force_logout'] > 0)
     			WHERE `userid` = {$userid}");
     session_unset();
     session_destroy();
-    $login_url = "https://{$domain}/login.php";
+    $login_url = "{$game_scheme}://{$domain}/login.php";
     header("Location: {$login_url}");
     exit;
 }
 global $macropage;
 if ($macropage && !$ir['verified'] && $set['validate_on'] == 1)
 {
-    $macro_url = "https://{$domain}/macro1.php?refer=$macropage";
+    $macro_url = "{$game_scheme}://{$domain}/macro1.php?refer=$macropage";
     header("Location: {$macro_url}");
     exit;
 }

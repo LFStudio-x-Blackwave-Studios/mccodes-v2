@@ -205,7 +205,7 @@ function edit_house_do(): void
         $db->query(
             'SELECT `hWILL`
                          FROM `houses`
-                         WHERE `hID` = ' . $_POST['ID']);
+                         WHERE `hID` = ' . $_POST['id']);
     if ($db->num_rows($q) == 0)
     {
         $db->free_result($q);

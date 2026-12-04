@@ -108,7 +108,7 @@ if ($db->num_rows($od) > 0)
                         $db->query(
                                 "SELECT COUNT(`npcid`) FROM `challengesbeaten`
                                         WHERE `userid` = $userid AND `npcid` = {$r['userid']}");
-                if ($db->fetch_single($qk) > 0)
+                if ($db->fetch_single($qk) == 0)
                 {
                     $m = (int)$cb['cb_money'];
                     $db->query(

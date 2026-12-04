@@ -124,10 +124,11 @@ final class CronOneDay extends CronHandler
             'UPDATE users SET 
              daysingang = daysingang + IF(gang > 0, ' . $this->pendingIncrements . ', 0),
              boxes_opened = 0,
-             mailban = mailban - IF(mailban > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0),
-             donatordays = donatordays - IF(donatordays > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0),
+             mailban = IF(mailban > 0, GREATEST(mailban - GREATEST(' . $this->pendingIncrements . ', 1), 0), mailban),
+             forumban = IF(forumban > 0, GREATEST(forumban - GREATEST(' . $this->pendingIncrements . ', 1), 0), forumban),
+             donatordays = IF(donatordays > 0, GREATEST(donatordays - GREATEST(' . $this->pendingIncrements . ', 1), 0), donatordays),
              cdays = cdays - IF(course > 0, GREATEST(' . $this->pendingIncrements . ', 1), 0)
-             WHERE gang > 0 OR mailban > 0 OR donatordays > 0 OR cdays > 0 OR boxes_opened <> 0'
+             WHERE gang > 0 OR mailban > 0 OR forumban > 0 OR donatordays > 0 OR cdays > 0 OR boxes_opened <> 0'
         );
         $this->updateAffectedRowCnt();
         $this->db->query(

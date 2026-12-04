@@ -147,10 +147,11 @@ function withdraw(): void
             $fee = $bank_maxfee_wd;
         }
         $gain = $_POST['withdraw'] - $fee;
-        $ir['cybermoney'] -= $gain;
+        // The whole amount leaves the account; the player gets it less the fee
+        $ir['cybermoney'] -= $_POST['withdraw'];
         $db->query(
                 "UPDATE `users`
-                SET `cybermoney` = `cybermoney` - $gain,
+                SET `cybermoney` = `cybermoney` - {$_POST['withdraw']},
                 `money` = `money` + $gain
         		WHERE `userid` = $userid");
         echo 'You ask to withdraw ' . money_formatter($gain)

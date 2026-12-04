@@ -19,7 +19,7 @@ if ($_GET['action'] == 'cancel')
 {
     echo 'You have cancelled your donation. Please donate later...';
 } elseif ($_GET['action'] == 'done') {
-    if (!$_GET['tx']) {
+    if (empty($_GET['tx'])) {
         echo 'Get a life.';
         $h->endpage();
         exit;

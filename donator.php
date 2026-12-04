@@ -7,7 +7,7 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $db, $userid, $h, $domain, $set;
+global $db, $userid, $h, $domain, $set, $game_scheme;
 require_once('globals.php');
 $fiveK = money_formatter(5000);
 $fiftK = money_formatter(15000);
@@ -32,11 +32,11 @@ If you become a donator to {$set['game_name']}, you will receive
 <input type="hidden" name="amount" value="3.00" />
 <input type="hidden" name="no_shipping" value="1" />
 <input type="hidden" name="return"
-	value="https://{$domain}/donatordone.php?action=done" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=done" />
 <input type="hidden" name="cancel_return"
-	value="https://{$domain}/donatordone.php?action=cancel" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=cancel" />
 <input type="hidden" name="notify_url"
-	value="https://{$domain}/ipn_donator.php" />
+	value="{$game_scheme}://{$domain}/ipn_donator.php" />
 <input type="hidden" name="cn" value="Your Player ID" />
 <input type="hidden" name="currency_code" value="USD" />
 <input type="hidden" name="tax" value="0" />
@@ -56,11 +56,11 @@ If you become a donator to {$set['game_name']}, you will receive
 <input type="hidden" name="amount" value="3.00" />
 <input type="hidden" name="no_shipping" value="1" />
 <input type="hidden" name="return"
-	value="https://{$domain}/donatordone.php?action=done" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=done" />
 <input type="hidden" name="cancel_return"
-	value="https://{$domain}/donatordone.php?action=cancel" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=cancel" />
 <input type="hidden" name="notify_url"
-	value="https://{$domain}/ipn_donator.php" />
+	value="{$game_scheme}://{$domain}/ipn_donator.php" />
 <input type="hidden" name="cn" value="Your Player ID" />
 <input type="hidden" name="currency_code" value="USD" />
 <input type="hidden" name="tax" value="0" />
@@ -80,11 +80,11 @@ If you become a donator to {$set['game_name']}, you will receive
 <input type="hidden" name="amount" value="3.00" />
 <input type="hidden" name="no_shipping" value="1" />
 <input type="hidden" name="return"
-	value="https://{$domain}/donatordone.php?action=done" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=done" />
 <input type="hidden" name="cancel_return"
-	value="https://{$domain}/donatordone.php?action=cancel" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=cancel" />
 <input type="hidden" name="notify_url"
-	value="https://{$domain}/ipn_donator.php" />
+	value="{$game_scheme}://{$domain}/ipn_donator.php" />
 <input type="hidden" name="cn" value="Your Player ID" />
 <input type="hidden" name="currency_code" value="USD" />
 <input type="hidden" name="tax" value="0" />
@@ -106,11 +106,11 @@ If you become a donator to {$set['game_name']}, you will receive
 <input type="hidden" name="amount" value="5.00" />
 <input type="hidden" name="no_shipping" value="1" />
 <input type="hidden" name="return"
-	value="https://{$domain}/donatordone.php?action=done" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=done" />
 <input type="hidden" name="cancel_return"
-	value="https://{$domain}/donatordone.php?action=cancel" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=cancel" />
 <input type="hidden" name="notify_url"
-	value="https://{$domain}/ipn_donator.php" />
+	value="{$game_scheme}://{$domain}/ipn_donator.php" />
 <input type="hidden" name="cn" value="Your Player ID" />
 <input type="hidden" name="currency_code" value="USD" />
 <input type="hidden" name="tax" value="0" />
@@ -132,11 +132,11 @@ If you become a donator to {$set['game_name']}, you will receive
 <input type="hidden" name="amount" value="10.00" />
 <input type="hidden" name="no_shipping" value="1" />
 <input type="hidden" name="return"
-	value="https://{$domain}/donatordone.php?action=done" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=done" />
 <input type="hidden" name="cancel_return"
-	value="https://{$domain}/donatordone.php?action=cancel" />
+	value="{$game_scheme}://{$domain}/donatordone.php?action=cancel" />
 <input type="hidden" name="notify_url"
-	value="https://{$domain}/ipn_donator.php" />
+	value="{$game_scheme}://{$domain}/ipn_donator.php" />
 <input type="hidden" name="cn" value="Your Player ID" />
 <input type="hidden" name="currency_code" value="USD" />
 <input type="hidden" name="tax" value="0" />

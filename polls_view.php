@@ -57,11 +57,13 @@ else
                 	  </tr>";
             }
         }
+        $winner = ((int)$r['winner'] >= 1 && (int)$r['winner'] <= 10)
+                ? $r['choice' . (int)$r['winner']] : 'None';
         echo "<tr>
         		<th colspan='4'>Total Votes: {$r['votes']}</th>
         	  </tr>
 			  <tr>
-			  	<th colspan='4'>Winner: " . $r['choice' . $r['winner']]
+			  	<th colspan='4'>Winner: " . $winner
                 . '</th>
               </tr>
 		</table><br />';

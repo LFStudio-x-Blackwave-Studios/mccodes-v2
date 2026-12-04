@@ -62,7 +62,7 @@ final class CronOneHour extends CronHandler
             $suc = rand(0, 1);
             if ($suc) {
                 $log  = $r['ocSTARTTEXT'] . $r['ocSUCCTEXT'];
-                $muny = rand($r['ocMINMONEY'], $r['ocMAXMONEY']);
+                $muny = rand((int)$r['ocMINMONEY'], (int)$r['ocMAXMONEY']);
                 $log  = $this->db->escape(str_replace('{muny}', (string)$muny, $log));
                 $this->db->query(
                     'UPDATE gangs SET gangMONEY = gangMONEY + ' . $muny . ', gangCRIME = 0 WHERE gangID = ' . $r['gangID'],

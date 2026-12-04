@@ -98,7 +98,7 @@ else
                  SET `verified` = 0
                  WHERE `userid` = {$mem['userid']}");
     }
-    $loggedin_url = 'https://' . determine_game_urlbase() . '/loggedin.php';
+    $loggedin_url = game_url_scheme() . '://' . determine_game_urlbase() . '/loggedin.php';
     header("Location: {$loggedin_url}");
     exit;
 }

@@ -45,8 +45,8 @@ if (isset($_POST['submit']) && isset($_POST['desc'])
                             'ISO-8859-1'));
     $db->query(
             "INSERT INTO `gangs`
-                    (`gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`)
-                     VALUES('$name', '$desc', 100, $userid, $userid, 5)");
+                    (`gangNAME`, `gangDESC`, `gangRESPECT`, `gangPRESIDENT`, `gangVICEPRES`, `gangCAPACITY`, `gangAMENT`)
+                     VALUES('$name', '$desc', 100, $userid, $userid, 5, '')");
     $i = $db->insert_id();
     $db->query(
             "UPDATE `users` SET `gang` = $i, `money` = `money` - {$cg_price} WHERE `userid` = $userid");

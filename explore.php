@@ -7,7 +7,7 @@ declare(strict_types=1);
  * License: MIT License
  */
 
-global $ir, $userid, $h, $set, $domain;
+global $ir, $userid, $h, $set, $domain, $game_scheme;
 require_once('globals.php');
 $tresder = rand(100, 999);
 if ($ir['jail'] > 0 || $ir['hospital'] > 0)
@@ -68,6 +68,6 @@ echo "	</td>
 	</tr>
 </table>
 <br /><br />
-This is your referal link: https://{$domain}/register.php?REF={$userid}<br />
+This is your referal link: {$game_scheme}://{$domain}/register.php?REF={$userid}<br />
 Every signup from this link earns you two valuable crystals!";
 $h->endpage();

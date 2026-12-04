@@ -101,6 +101,12 @@ if ($_POST['price'] && $_POST['QTY'] && $_GET['ID'])
 }
 else
 {
+    if (empty($_GET['ID']))
+    {
+        echo 'Invalid Item ID';
+        $h->endpage();
+        exit;
+    }
     $q =
             $db->query(
                     "SELECT COUNT(`inv_id`)

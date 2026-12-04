@@ -100,7 +100,7 @@ You beat {$r['username']} severely on the ground. When there is lots of blood sh
                         $db->query(
                                 "SELECT COUNT(`npcid`) FROM `challengesbeaten`
                                         WHERE `userid` = $userid AND `npcid` = {$r['userid']}");
-                if ($db->fetch_single($qk) > 0)
+                if ($db->fetch_single($qk) == 0)
                 {
                     $m = (int)$cb['cb_money'];
                     $db->query(

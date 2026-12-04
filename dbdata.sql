@@ -1427,11 +1427,14 @@ INSERT INTO `staff_roles` (`name`, `view_logs`, `manage_punishments`, `use_staff
 -- Table structure for table `users_roles`
 --
 
+-- No inline REFERENCES: MySQL ignores them, but MariaDB 10.5+ turns them into foreign keys,
+-- which fail against the MyISAM users table and stop the installer.
 CREATE TABLE users_roles
 (
     id         INT NOT NULL PRIMARY KEY AUTO_INCREMENT,
-    userid     INT NOT NULL REFERENCES users (userid),
-    staff_role INT NOT NULL REFERENCES staff_roles (id)
+    userid     INT NOT NULL,
+    staff_role INT NOT NULL,
+    INDEX (userid)
 );
 
 -- --------------------------------------------------------

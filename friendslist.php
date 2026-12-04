@@ -252,14 +252,16 @@ function change_comment(): void
             (isset($_POST['f']) && is_numeric($_POST['f']))
                     ? abs(intval($_POST['f'])) : '';
     $_POST['comment'] =
-            $db->escape(strip_tags(stripslashes($_POST['comment'])));
+            isset($_POST['comment']) && is_string($_POST['comment'])
+                    ? $db->escape(strip_tags(stripslashes($_POST['comment'])))
+                    : '';
     if ($_POST['comment'] && $_POST['f'])
     {
         $q =
                 $db->query(
                         "SELECT COUNT(`fl_ID`)
                      FROM `friendslist`
-                     WHERE `fl_ID` = {$_GET['f']} AND `fl_ADDER` = $userid");
+                     WHERE `fl_ID` = {$_POST['f']} AND `fl_ADDER` = $userid");
         if ($db->fetch_single($q) == 0)
         {
             $db->free_result($q);

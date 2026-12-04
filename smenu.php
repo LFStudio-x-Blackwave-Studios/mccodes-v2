@@ -34,7 +34,8 @@ if (check_access(['manage_roles', 'manage_staff'])) {
             &gt; <a href='staff_roles.php?action=remove'>Delete Staff Role</a><br>
         ";
     }
-    if (check_access('manage_staff')) {
+    // staff_roles.php needs manage_roles for every action, grant and revoke included
+    if (check_access('manage_roles')) {
         echo "
             &gt; <a href='staff_roles.php?action=grant'>Grant Staff Role</a><br>
             &gt; <a href='staff_roles.php?action=revoke'>Revoke Staff Role</a><br>

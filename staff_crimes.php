@@ -347,12 +347,12 @@ function edit_crime_sub(): void
             ? abs(intval($_POST['crimeXP'])) : '';
     if (empty($_POST['crimeNAME']) || empty($_POST['crimeBRAVE'])
         || empty($_POST['crimePERCFORM'])
-        || empty($_POST['crimeSUCCESSMUNY'])
-        || empty($_POST['crimeSUCCESSCRYS'])
+        || $_POST['crimeSUCCESSMUNY'] === ''
+        || $_POST['crimeSUCCESSCRYS'] === ''
         || empty($_POST['crimeGROUP']) || empty($_POST['crimeITEXT'])
         || empty($_POST['crimeSTEXT']) || empty($_POST['crimeFTEXT'])
-        || empty($_POST['crimeJTEXT']) || empty($_POST['crimeJAILTIME'])
-        || empty($_POST['crimeJREASON']) || empty($_POST['crimeXP'])) {
+        || empty($_POST['crimeJTEXT']) || $_POST['crimeJAILTIME'] === ''
+        || empty($_POST['crimeJREASON']) || $_POST['crimeXP'] === '') {
         echo 'One or more of the inputs seems to be of the wrong format,
         		please go back and try again.<br />
         &gt; <a href="staff_crimes.php?action=editcrime">Go back</a>';
@@ -406,7 +406,7 @@ function edit_crime_sub(): void
 function delcrime(): void
 {
     global $h, $db;
-    switch ($_GET['step']) {
+    switch ($_GET['step'] ?? '') {
         default:
             $csrf = request_csrf_html('staff_delcrime1');
             echo "
@@ -837,7 +837,7 @@ function delete_crimegroup_do(): void
  */
 function delcrimegroup(): void
 {
-    switch ($_GET['step']) {
+    switch ($_GET['step'] ?? '') {
         default:
             delete_crimegroup_select();
             break;
