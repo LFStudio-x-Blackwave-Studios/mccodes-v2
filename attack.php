@@ -143,8 +143,9 @@ if ($_GET['wepid']
     }
 }
 // These checks run on every request, with or without a weapon (A14 / B8). Location and
-// gang hold on every turn; health and energy are checked when a fight starts.
-$fight_on = !empty($_SESSION['attacking']) || $ir['attacking'];
+// gang hold on every turn; health and energy are checked when a fight starts. A fight is
+// under way only against the player this account's attacking flag names.
+$fight_on = ($ir['attacking'] && $ir['attacking'] == $_GET['ID']);
 $refusal = '';
 if (!$fight_on && $odata['hp'] < 5)
 {
