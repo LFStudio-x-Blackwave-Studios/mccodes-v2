@@ -49,7 +49,7 @@ cd mccodes-v2/dev
 
 ## Repository layout
 
-- Root: the game. `main` is the MIT release as published, and our changes are separate commits on top, so you can see exactly what changed.
+- Root: the game. `main` starts from the MIT release as published (`e911980`), and our changes are separate commits on top, so you can see exactly what changed.
 - `dev/`: the local Docker stack and the checks.
 - `docs/`: our notes.
 - `upgrade/`: SQL for existing games (see [SECURITY.md](SECURITY.md)).
@@ -65,4 +65,4 @@ We maintain both side by side: this MIT v2, and [MCCodes v2.5](https://github.co
 
 Issues and pull requests are welcome. Please report security problems privately ([SECURITY.md](SECURITY.md)).
 
-The original "MCCodes Customer License" notices in `header.php`, the CSS and JS files and `class/bbcode_engine.php` are kept as published. The repository as a whole is MIT.
+Some files carried the pre-MIT "MCCodes Customer License" notice, as they do in the official MIT release: `header.php`, the CSS and JS files and `class/bbcode_engine.php`. We replaced it with an MIT notice that keeps the original copyright line, as we did in v2.5. The repository as a whole is MIT.

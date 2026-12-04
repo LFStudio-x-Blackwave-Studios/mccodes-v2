@@ -85,7 +85,7 @@ Other differences:
 - The schema seeds `cron_times` with the install time; v2.5 shipped fixed dates.
 - `staff.php` has the class-style Basic Settings form, and the version check frame to mccodes.com.
 
-Both are MIT. v2 keeps the original "MCCodes Customer License" notices in `header.php`, the CSS and JS files and `class/bbcode_engine.php`, as published.
+Both are MIT. In both, the files that carried the pre-MIT "MCCodes Customer License" notice now carry an MIT notice that keeps the original copyright line.
 
 ## 8. Extending it
 
