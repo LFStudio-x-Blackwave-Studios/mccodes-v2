@@ -1262,8 +1262,13 @@ function game_site_address(): array
     {
         $host = 'localhost';
     }
+    // Add the server's port only when it is an unusual one. Never 80 or 443: behind a proxy
+    // that ends TLS the game sees https from X-Forwarded-Proto but port 80, and
+    // https://host:80 is a dead address. And never when a proxy named the scheme, as the
+    // port is then the proxy's way in to this server, not the one players use.
     $port = (int)($_SERVER['SERVER_PORT'] ?? 0);
-    if ($port > 0 && $port !== ($scheme === 'https' ? 443 : 80))
+    if ($port > 0 && $port !== 80 && $port !== 443
+            && empty($_SERVER['HTTP_X_FORWARDED_PROTO']))
     {
         $host .= ':' . $port;
     }
