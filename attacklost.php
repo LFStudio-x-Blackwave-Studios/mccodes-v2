@@ -49,10 +49,10 @@ if ($db->num_rows($od) > 0)
     $expgain = abs(($ir['level'] - $r['level']) ^ 3);
     $expgainp = $expgain / $ir['exp_needed'] * 100;
     echo " and lost $expgainp% EXP!";
-    // Figure out their EXP, 0 or decreased?
-    $newexp = max($ir['exp'] - $expgain, 0);
+    // Take the EXP from what the player has now, not from what this page read at its
+    // start, so EXP gained meanwhile (a crime in another tab) isn't lost. Never below 0.
     $db->query(
-            "UPDATE `users` SET `exp` = {$newexp}, `attacking` = 0 WHERE `userid` = $userid");
+            "UPDATE `users` SET `exp` = GREATEST(`exp` - {$expgain}, 0), `attacking` = 0 WHERE `userid` = $userid");
     event_add($r['userid'],
         "<a href='viewuser.php?u=$userid'>{$ir['username']}</a> attacked you and lost.");
     $atklog = $db->escape($_SESSION['attacklog'] ?? '');
