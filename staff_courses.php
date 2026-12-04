@@ -197,6 +197,9 @@ function editcourse(): void
                 'staff_courses.php?action=editcourse');
         $old = $db->fetch_row($q);
         $db->free_result($q);
+        // Printed inside value='...': escape for HTML, leaving entities already saved as they are
+        $old['crNAME'] = htmlspecialchars((string)$old['crNAME'], ENT_QUOTES, 'ISO-8859-1', false);
+        $old['crDESC'] = htmlspecialchars((string)$old['crDESC'], ENT_QUOTES, 'ISO-8859-1', false);
         $csrf = request_csrf_html('staff_editcourse2');
         echo "
         <h3>Editing a Course</h3>

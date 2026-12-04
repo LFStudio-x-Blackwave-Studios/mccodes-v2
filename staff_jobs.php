@@ -261,9 +261,11 @@ function jobedit(): void
         $r = $db->fetch_row($q);
         $db->free_result($q);
         $csrf = request_csrf_html('staff_editjob2');
-        $jobname = addslashes($r['jNAME']);
-        $jobdesc = addslashes($r['jDESC']);
-        $jobowner = addslashes($r['jOWNER']);
+        // addslashes() means nothing inside an HTML attribute: escape for HTML instead,
+        // leaving any entities already in the saved text as they are
+        $jobname = htmlspecialchars((string)$r['jNAME'], ENT_QUOTES, 'ISO-8859-1', false);
+        $jobdesc = htmlspecialchars((string)$r['jDESC'], ENT_QUOTES, 'ISO-8859-1', false);
+        $jobowner = htmlspecialchars((string)$r['jOWNER'], ENT_QUOTES, 'ISO-8859-1', false);
         echo "
         <form action='staff_jobs.php?action=jobedit' method='post'>
         	<input type='hidden' name='jID' value='{$_POST['jID']}'>
@@ -439,6 +441,7 @@ function jobrankedit(): void
             exit;
         }
         $r = $db->fetch_row($q);
+        $r['jrNAME'] = htmlspecialchars((string)$r['jrNAME'], ENT_QUOTES, 'ISO-8859-1', false);
         $csrf = request_csrf_html('staff_editjobrank2');
         echo "
         <form action='staff_jobs.php?action=jobrankedit' method='post'>

@@ -187,6 +187,9 @@ function edit_city_form(): void
     }
     $old = $db->fetch_row($q);
     $db->free_result($q);
+    // Printed inside value='...': escape for HTML, leaving entities already saved as they are
+    $old['cityname'] = htmlspecialchars((string)$old['cityname'], ENT_QUOTES, 'ISO-8859-1', false);
+    $old['citydesc'] = htmlspecialchars((string)$old['citydesc'], ENT_QUOTES, 'ISO-8859-1', false);
     $csrf = request_csrf_html('staff_editcity2');
     echo "
         <h3>Editing a City</h3>

@@ -146,6 +146,8 @@ function edit_house_configure(): void
     }
     $old = $db->fetch_row($q);
     $db->free_result($q);
+    // Printed inside value='...': escape for HTML, leaving entities already saved as they are
+    $old['hNAME'] = htmlspecialchars((string)$old['hNAME'], ENT_QUOTES, 'ISO-8859-1', false);
     $csrf = request_csrf_html('staff_edithouse2');
     echo "
         <h3>Editing a House</h3>

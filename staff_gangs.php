@@ -522,7 +522,7 @@ function admin_gang_edit_name(): void
         		<tr>
         			<td align='right'>Name:</td>
         			<td align='left'>
-        				<input type='text' name='gangNAME' value='{$r['gangNAME']}' />
+        				<input type='text' name='gangNAME' value='" . htmlspecialchars((string)$r['gangNAME'], ENT_QUOTES, 'ISO-8859-1', false) . "' />
         			</td>
         		</tr>
         		<tr>
@@ -596,7 +596,7 @@ function admin_gang_edit_prefix(): void
         		<tr>
         			<td align='right'>Prefix:</td>
         			<td align='left'>
-        				<input type='text' name='gangPREF' value='{$r['gangPREF']}' maxlength='5' />
+        				<input type='text' name='gangPREF' value='" . htmlspecialchars((string)$r['gangPREF'], ENT_QUOTES, 'ISO-8859-1', false) . "' maxlength='5' />
         			</td>
         		</tr>
         		<tr>
