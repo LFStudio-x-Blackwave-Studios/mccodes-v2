@@ -12,6 +12,8 @@ if (file_exists('./installer.lock'))
     exit;
 }
 const MONO_ON = 1;
+require_once __DIR__ . '/global_func.php';
+set_session_cookie_params();
 session_name('MCCSID');
 session_start();
 if (!isset($_SESSION['started']))
@@ -449,9 +451,9 @@ EOF;
     echo 'Writing game configuration...<br />';
     $ins_username =
             $db->escape(htmlentities($adm_username, ENT_QUOTES, 'ISO-8859-1'));
-    $salt = generate_pass_salt();
+    $salt = ''; // password_hash() keeps its own salt in the hash
     $e_salt = $db->escape($salt);
-    $encpsw = encode_password($adm_pswd, $salt);
+    $encpsw = hash_user_password($adm_pswd);
     $e_encpsw = $db->escape($encpsw);
     $ins_email = $db->escape($adm_email);
     $IP = $db->escape($_SERVER['REMOTE_ADDR']);

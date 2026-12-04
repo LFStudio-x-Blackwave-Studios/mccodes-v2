@@ -1015,12 +1015,17 @@ function stafflog_add(string $text): void
  */
 function request_csrf_code(string $formid): string
 {
-    // Generate the token
-    $token = md5((string)mt_rand());
-    // Insert/Update it
-    $issue_time = time();
-    $_SESSION["csrf_{$formid}"] =
-            ['token' => $token, 'issued' => $issue_time];
+    // Generate the token from a cryptographically secure source
+    $token = bin2hex(random_bytes(16));
+    // Keep the last few tokens for this form, so a second tab or the Back button still works.
+    // Each token is still good for one use only, for 15 minutes.
+    $tokens = $_SESSION["csrf_{$formid}"] ?? [];
+    if (!is_array($tokens) || isset($tokens['token']))
+    {
+        $tokens = []; // older single-token sessions start fresh
+    }
+    $tokens[] = ['token' => $token, 'issued' => time()];
+    $_SESSION["csrf_{$formid}"] = array_slice($tokens, -10);
     return $token;
 }
 
@@ -1053,18 +1058,28 @@ function verify_csrf_code(string $formid, string $code): bool
     }
     else
     {
-        // From here on out we always want to remove the token when we're done - so don't return immediately
-        $verified = false;
-        $token = $_SESSION["csrf_{$formid}"];
-        // Expiry time on a form?
-        $expiry = 900; // hacky lol
-        if ($token['issued'] + $expiry > time())
+        $expiry = 900;
+        $tokens = $_SESSION["csrf_{$formid}"];
+        if (isset($tokens['token']))
         {
-            // It's ok, check the contents
-            $verified = ($token['token'] === $code);
-        } // don't need an else case - verified = false
-        // Remove the token before finishing
-        unset($_SESSION["csrf_{$formid}"]);
+            $tokens = [$tokens]; // older single-token session
+        }
+        $verified = false;
+        $keep = [];
+        foreach ($tokens as $token)
+        {
+            if (!is_array($token) || ($token['issued'] ?? 0) + $expiry <= time())
+            {
+                continue; // expired
+            }
+            if (!$verified && hash_equals((string)$token['token'], $code))
+            {
+                $verified = true; // used up: not kept
+                continue;
+            }
+            $keep[] = $token;
+        }
+        $_SESSION["csrf_{$formid}"] = $keep;
         return $verified;
     }
 }
@@ -1088,12 +1103,50 @@ function verify_csrf_code(string $formid, string $code): bool
  */
 function verify_user_password(string $input, string $salt, string $pass): bool
 {
-    return ($pass === encode_password($input, $salt));
+    if (is_password_hash($pass))
+    {
+        return password_verify($input, $pass);
+    }
+    // Legacy hashes from before password_hash(): salted md5, or the plain md5 of early v2 (no salt)
+    $legacy = ($salt === '') ? md5($input) : encode_password($input, $salt);
+    return hash_equals($pass, $legacy);
 }
 
 /**
- * Given a password and a salt, encode them to the form which is stored in
- * the game's database.
+ * Hash a password for storage. New hashes carry their own salt, so pass_salt is stored as ''.
+ *
+ * @param string $password The password, without slashes.
+ * @return string The hash to store in users.userpass.
+ */
+function hash_user_password(string $password): string
+{
+    return password_hash($password, PASSWORD_DEFAULT);
+}
+
+/**
+ * Whether a stored users.userpass value was made by password_hash() (as opposed to a legacy md5 hash).
+ * @param string $pass
+ * @return bool
+ */
+function is_password_hash(string $pass): bool
+{
+    return password_get_info($pass)['algoName'] !== 'unknown';
+}
+
+/**
+ * Whether a stored hash should be replaced on the next successful log-in:
+ * every legacy md5 hash, and password_hash() hashes made with older options.
+ * @param string $pass
+ * @return bool
+ */
+function user_password_needs_rehash(string $pass): bool
+{
+    return !is_password_hash($pass) || password_needs_rehash($pass, PASSWORD_DEFAULT);
+}
+
+/**
+ * Given a password and a salt, encode them the legacy (md5) way.
+ * Only used to check old hashes; new passwords go through hash_user_password().
  *
  * @param string $password 		The password to be encoded
  * @param string $salt			The user's unique pass salt
@@ -1120,7 +1173,7 @@ function encode_password(string $password, string $salt, bool $already_md5 = fal
  */
 function generate_pass_salt(): string
 {
-    return substr(md5((string)microtime(true)), 0, 8);
+    return bin2hex(random_bytes(4));
 }
 
 /**
@@ -1134,6 +1187,49 @@ function game_url_scheme(): string
                 || (isset($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443)
                 || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && $_SERVER['HTTP_X_FORWARDED_PROTO'] === 'https');
     return $is_https ? 'https' : 'http';
+}
+
+/**
+ * The visitor's address for the log-in throttle.
+ * Behind Cloudflare or another reverse proxy every visitor arrives from the proxy's
+ * addresses, so staff can name the header the proxy puts the real address in
+ * (setting client_ip_header, e.g. HTTP_CF_CONNECTING_IP or HTTP_X_FORWARDED_FOR).
+ * Only set it when the game really is behind that proxy, or visitors could fake it.
+ * @return string
+ */
+function client_ip(): string
+{
+    global $set;
+    $ip = (string)($_SERVER['REMOTE_ADDR'] ?? '');
+    $header = strtoupper(trim((string)($set['client_ip_header'] ?? '')));
+    if ($header !== '' && preg_match('/^HTTP_[A-Z0-9_]+$/', $header) && !empty($_SERVER[$header]))
+    {
+        // X-Forwarded-For can hold a list; the first entry is the visitor
+        $candidate = trim(explode(',', (string)$_SERVER[$header])[0]);
+        if (filter_var($candidate, FILTER_VALIDATE_IP))
+        {
+            $ip = $candidate;
+        }
+    }
+    return $ip;
+}
+
+/**
+ * Flags for the game's session cookie. Call before every session_start():
+ * HttpOnly and SameSite=Lax always, Secure when the request came over HTTPS.
+ * @return void
+ */
+function set_session_cookie_params(): void
+{
+    if (session_status() !== PHP_SESSION_NONE || headers_sent())
+    {
+        return;
+    }
+    session_set_cookie_params([
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure' => game_url_scheme() === 'https',
+    ]);
 }
 
 /**

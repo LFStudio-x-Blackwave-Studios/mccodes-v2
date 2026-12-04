@@ -34,6 +34,57 @@ if (empty($username) || empty($password))
 }
 $form_username = $db->escape(stripslashes($username));
 $raw_password = stripslashes($password);
+
+// Log-in throttling: too many failed attempts from one address, or for one login name from
+// one address, in the last 15 minutes blocks further tries until the older ones age out.
+// The per-name count is per address too, so nobody can lock another player out of their account.
+// Limits: settings login_max_ip and login_max_account. A game that has not run
+// upgrade/login_attempts.sql yet has no table, and logs in without the throttle.
+$throttle_window = 900;
+$throttle_on = $db->num_rows($db->query("SHOW TABLES LIKE 'login_attempts'")) > 0;
+$e_ip = $db->escape(client_ip());
+if ($throttle_on)
+{
+    $since = time() - $throttle_window;
+    $max_ip = max(1, (int)($set['login_max_ip'] ?? 30));
+    $max_account = max(1, (int)($set['login_max_account'] ?? 10));
+    $fails_ip = (int)$db->fetch_single($db->query(
+            "SELECT COUNT(*) FROM `login_attempts`
+             WHERE `ip` = '{$e_ip}' AND `attempt_time` > {$since}"));
+    $fails_account = (int)$db->fetch_single($db->query(
+            "SELECT COUNT(*) FROM `login_attempts`
+             WHERE `login_name` = '{$form_username}' AND `ip` = '{$e_ip}'
+             AND `attempt_time` > {$since}"));
+    if ($fails_ip >= $max_ip || $fails_account >= $max_account)
+    {
+        die(
+                "<h3>{$set['game_name']} Error</h3>
+	Too many failed log-in attempts. Please wait 15 minutes and try again.<br />
+	<a href='login.php'>&gt; Back</a>");
+    }
+}
+
+/**
+ * Record a failed log-in for the throttle, then show the error page.
+ * @return never
+ */
+function login_failed(): never
+{
+    global $db, $set, $throttle_on, $throttle_window, $e_ip, $form_username;
+    if ($throttle_on)
+    {
+        $db->query(
+                "DELETE FROM `login_attempts`
+                 WHERE `attempt_time` < " . (time() - $throttle_window));
+        $db->query(
+                "INSERT INTO `login_attempts` (`ip`, `login_name`, `attempt_time`)
+                 VALUES ('{$e_ip}', '{$form_username}', " . time() . ")");
+    }
+    die(
+            "<h3>{$set['game_name']} Error</h3>
+	Invalid username or password!<br />
+	<a href='login.php'>&gt; Back</a>");
+}
 $uq =
         $db->query(
                 "SELECT `userid`, `userpass`, `pass_salt`
@@ -42,44 +93,33 @@ $uq =
 if ($db->num_rows($uq) == 0)
 {
     $db->free_result($uq);
-    die(
-            "<h3>{$set['game_name']} Error</h3>
-	Invalid username or password!<br />
-	<a href='login.php'>&gt; Back</a>");
+    login_failed();
 }
 else
 {
     $mem = $db->fetch_row($uq);
     $db->free_result($uq);
-    $login_failed = false;
-    // Pass Salt generation: autofix
-    if (empty($mem['pass_salt']))
+    // Checks password_hash() hashes, and the legacy salted md5 and plain md5 hashes
+    if (!verify_user_password($raw_password, (string)$mem['pass_salt'], (string)$mem['userpass']))
     {
-        if (md5($raw_password) != $mem['userpass'])
-        {
-            $login_failed = true;
-        }
-        $salt = generate_pass_salt();
-        $enc_psw = encode_password($mem['userpass'], $salt, true);
-        $e_salt = $db->escape($salt); // in case of changed salt function
-        $e_encpsw = $db->escape($enc_psw); // ditto for password encoder
+        login_failed();
+    }
+    // Upgrade a legacy hash (or an outdated password_hash) now that we have the password
+    if (user_password_needs_rehash((string)$mem['userpass']))
+    {
+        $e_encpsw = $db->escape(hash_user_password($raw_password));
         $db->query(
                 "UPDATE `users`
-        		 SET `pass_salt` = '{$e_salt}', `userpass` = '{$e_encpsw}'
+        		 SET `pass_salt` = '', `userpass` = '{$e_encpsw}'
         		 WHERE `userid` = {$mem['userid']}");
     }
-    else
+    if ($throttle_on)
     {
-        $login_failed =
-                !(verify_user_password($raw_password, $mem['pass_salt'],
-                        $mem['userpass']));
-    }
-    if ($login_failed)
-    {
-        die(
-                "<h3>{$set['game_name']} Error</h3>
-		Invalid username or password!<br />
-		<a href='login.php'>&gt; Back</a>");
+        // Clear only this address's failures for the name, so an owner's log-in
+        // doesn't reset the count for someone guessing from elsewhere
+        $db->query(
+                "DELETE FROM `login_attempts`
+                 WHERE `login_name` = '{$form_username}' AND `ip` = '{$e_ip}'");
     }
     session_regenerate_id();
     $_SESSION['loggedin'] = 1;

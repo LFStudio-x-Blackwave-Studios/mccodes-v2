@@ -161,9 +161,9 @@ if (!empty($username))
                 register_footer();
             }
         }
-        $salt = generate_pass_salt();
+        $salt = ''; // password_hash() keeps its own salt in the hash
         $e_salt = $db->escape($salt);
-        $encpsw = encode_password($base_pw, $salt);
+        $encpsw = hash_user_password($base_pw);
         $e_encpsw = $db->escape($encpsw);
         $db->query(
                 "INSERT INTO `users`

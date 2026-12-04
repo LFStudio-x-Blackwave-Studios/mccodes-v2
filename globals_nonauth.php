@@ -11,6 +11,8 @@ if (str_contains($_SERVER['PHP_SELF'], 'globals_nonauth.php'))
 {
     exit;
 }
+require_once __DIR__ . '/global_func.php';
+set_session_cookie_params();
 session_name('MCCSID');
 @session_start();
 if (!isset($_SESSION['started']))
@@ -25,7 +27,6 @@ global $_CONFIG;
 include 'config.php';
 const MONO_ON = 1;
 require "class/class_db_{$_CONFIG['driver']}.php";
-require_once('global_func.php');
 $db = new database();
 $db->configure($_CONFIG['hostname'], $_CONFIG['username'],
         $_CONFIG['password'], $_CONFIG['database']);

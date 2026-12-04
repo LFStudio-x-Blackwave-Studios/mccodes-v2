@@ -63,9 +63,10 @@ const getme = () => {
     pw = document.login.password;
     sv = document.login.save;
 
+    // Only the username is remembered. Clear the password cookie that older versions saved.
+    DeleteCookie('password');
     if (GetCookie('username') != null) {
         usr.value = GetCookie('username');
-        pw.value = GetCookie('password');
     }
     if (GetCookie('save') === 'true') {
         sv[0].checked = true;
@@ -81,12 +82,10 @@ const saveme = () => {
             let expdate = new Date();
             expdate.setTime(expdate.getTime() + 31536000000);
             SetCookie('username', usr.value, expdate);
-            SetCookie('password', pw.value, expdate);
             SetCookie('save', 'true', expdate);
         }
         if (sv[1].checked) {
             DeleteCookie('username');
-            DeleteCookie('password');
             DeleteCookie('save');
         }
     } else {

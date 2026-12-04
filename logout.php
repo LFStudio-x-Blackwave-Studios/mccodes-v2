@@ -7,6 +7,8 @@ declare(strict_types=1);
  * License: MIT License
  */
 
+require_once __DIR__ . '/global_func.php';
+set_session_cookie_params();
 session_name('MCCSID');
 session_start();
 if (!isset($_SESSION['started']))
@@ -15,7 +17,6 @@ if (!isset($_SESSION['started']))
     $_SESSION['started'] = true;
 }
 global $db;
-require_once('global_func.php');
 if (isset($_SESSION['userid']))
 {
     $sessid = (int) $_SESSION['userid'];

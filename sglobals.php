@@ -38,6 +38,8 @@ if (str_contains($_SERVER['PHP_SELF'], 'sglobals.php'))
 {
     exit;
 }
+require_once __DIR__ . '/global_func.php';
+set_session_cookie_params();
 session_name('MCCSID');
 session_start();
 if (!isset($_SESSION['started']))
@@ -48,7 +50,6 @@ if (!isset($_SESSION['started']))
 ob_start();
 require 'lib/basic_error_handler.php';
 set_error_handler('error_php');
-require 'global_func.php';
 $domain = determine_game_urlbase();
 $game_scheme = game_url_scheme();
 if (!isset($_SESSION['loggedin']) || $_SESSION['loggedin'] == 0)

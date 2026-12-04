@@ -9,164 +9,113 @@ declare(strict_types=1);
 
 global $db, $set;
 require_once('globals_nonauth.php');
+require_once('lib/paypal_ipn.php');
 
-// read the post from PayPal system and add 'cmd'
-$req = 'cmd=_notify-validate';
-
-foreach ($_POST as $key => $value)
+// Post the notification back to PayPal over HTTPS; only a VERIFIED answer counts
+if (!paypal_ipn_verify((string) file_get_contents('php://input')))
 {
-    $value = urlencode(stripslashes($value));
-    $req .= "&$key=$value";
+    die('');
 }
 
-// post back to PayPal system to validate
-$header = "POST /cgi-bin/webscr HTTP/1.0\r\n";
-$header .= "Content-Type: application/x-www-form-urlencoded\r\n";
-$header .= 'Content-Length: ' . strlen($req) . "\r\n\r\n";
-$fp = fsockopen('www.paypal.com', 80, $errno, $errstr, 30);
-
 // assign posted variables to local variables
-$item_name = $_POST['item_name'];
-$item_number = $_POST['item_number'];
-$payment_status = $_POST['payment_status'];
-$payment_amount = $_POST['mc_gross'];
-$payment_currency = $_POST['mc_currency'];
-$txn_id = $_POST['txn_id'];
-$receiver_email = $_POST['receiver_email'];
-$payer_email = $_POST['payer_email'];
+$item_name = (string) ($_POST['item_name'] ?? '');
+$payment_status = (string) ($_POST['payment_status'] ?? '');
+$payment_amount = (string) ($_POST['mc_gross'] ?? '');
+$payment_currency = (string) ($_POST['mc_currency'] ?? '');
+$txn_id = (string) ($_POST['txn_id'] ?? '');
+$receiver_email = (string) ($_POST['receiver_email'] ?? '');
 
-if ($fp) {
-    fputs($fp, $header . $req);
-    while (!feof($fp)) {
-        $res = fgets($fp, 1024);
-        if (strcmp($res, 'VERIFIED') == 0) {
-            $txn_db = $db->escape(stripslashes($txn_id));
-            // check the payment_status is Completed
-            if ($payment_status != 'Completed') {
-                fclose($fp);
-                die('');
-            }
-            $dp_check =
-                $db->query(
-                    "SELECT COUNT(`dpID`)
-                             FROM `dps_accepted`
-                             WHERE `dpTXN` = '{$txn_db}'");
-            if ($db->fetch_single($dp_check) > 0) {
-                $db->free_result($dp_check);
-                fclose($fp);
-                die('');
-            }
-            $db->free_result($dp_check);
-            // check that txn_id has not been previously processed
-            // check that receiver_email is your Primary PayPal email
-            if ($receiver_email != $set['paypal']) {
-                fclose($fp);
-                die('');
-            }
-            // check that payment_amount/payment_currency are correct
-            if ($payment_currency != 'USD') {
-                fclose($fp);
-                die('');
-            }
-            // parse for pack
-            $packr = explode('|', $item_name);
-            if (str_replace('www.', '', $packr[0])
-                != str_replace('www.', '', $_SERVER['HTTP_HOST'])) {
-                fclose($fp);
-                die('');
-            }
-            if ($packr[1] != 'DP') {
-                fclose($fp);
-                die('');
-            }
-            $pack = $packr[2];
-            if ($pack != 1 and $pack != 2 and $pack != 3 and $pack != 4
-                and $pack != 5) {
-                fclose($fp);
-                die('');
-            }
-            if (($pack == 1 || $pack == 2 || $pack == 3)
-                && $payment_amount != '3.00') {
-                fclose($fp);
-                die('');
-            }
-            if ($pack == 4 && $payment_amount != '5.00') {
-                fclose($fp);
-                die('');
-            }
-            if ($pack == 5 && $payment_amount != '10.00') {
-                fclose($fp);
-                die('');
-            }
-            // grab IDs
-            $buyer = abs((int)$packr[3]);
-            $for   = $buyer;
-            $t = '';
-            // all seems to be in order, credit it.
-            if ($pack == 1) {
-                $db->query(
-                    "UPDATE `users` AS `u`
-                         LEFT JOIN `userstats` AS `us`
-                         ON `u`.`userid` = `us`.`userid`
-                         SET `u`.`money` = `u`.`money` + 5000,
-                         `u`.`crystals` = `u`.`crystals` + 50,
-                         `us`.`IQ` = `us`.`IQ` + 50,
-                         `u`.`donatordays` = `u`.`donatordays` + 30
-                         WHERE `u`.`userid` = {$for}");
-                $d = 30;
-                $t = 'standard';
-            } elseif ($pack == 2) {
-                $db->query(
-                    "UPDATE `users` AS `u`
-                         SET `u`.`crystals` = `u`.`crystals` + 100,
-                         `u`.`donatordays` = `u`.`donatordays` + 30
-                         WHERE `u`.`userid` = {$for}");
-                $d = 30;
-                $t = 'crystals';
-            } elseif ($pack == 3) {
-                $db->query(
-                    "UPDATE `users` AS `u`
-                         LEFT JOIN `userstats` AS `us`
-                         ON `u`.`userid` = `us`.`userid`
-                         SET `us`.`IQ` = `us`.`IQ` + 120,
-                         `u`.`donatordays` = `u`.`donatordays` + 30
-                         WHERE `u`.`userid` = {$for}");
-                $d = 30;
-                $t = 'iq';
-            } elseif ($pack == 4) {
-                $db->query(
-                    "UPDATE `users` AS `u`
-                         LEFT JOIN `userstats` AS `us`
-                         ON `u`.`userid` = `us`.`userid`
-                         SET `u`.`money` = `u`.`money` + 15000,
-                         `u`.`crystals` = `u`.`crystals` + 75,
-                         `us`.`IQ` = `us`.`IQ` + 80,
-                         `u`.`donatordays` = `u`.`donatordays` + 55
-                         WHERE `u`.`userid` = {$for}");
-                $d = 55;
-                $t = 'fivedollars';
-            } elseif ($pack == 5) {
-                $db->query(
-                    "UPDATE `users` AS `u`
-                         LEFT JOIN `userstats` AS `us`
-                         ON `u`.`userid` = `us`.`userid`
-                         SET `u`.`money` = `u`.`money` + 35000,
-                         `u`.`crystals` = `u`.`crystals` + 160,
-                         `us`.`IQ` = `us`.`IQ` + 180,
-                         `u`.`donatordays` = `u`.`donatordays` + 115
-                         WHERE `u`.`userid` = {$for}");
-                $d = 115;
-                $t = 'tendollars';
-            }
-            // process payment
-            event_add($for,
-                "Your \${$payment_amount} Pack {$pack} Donator Pack has been successfully credited to you.");
-            $db->query(
-                "INSERT INTO `dps_accepted`
-                     VALUES(NULL, {$buyer}, {$for}, '$t', " . time()
-                . ", '$txn_db')");
+$txn_db = $db->escape(stripslashes($txn_id));
+// check the payment_status is Completed
+if ($payment_status != 'Completed' || $txn_id === '') {
+    die('');
+}
+// check that txn_id has not been previously processed (in either IPN table)
+$dp_check =
+    $db->query(
+        "SELECT (SELECT COUNT(`dpID`) FROM `dps_accepted` WHERE `dpTXN` = '{$txn_db}')
+              + (SELECT COUNT(`dpID`) FROM `willps_accepted` WHERE `dpTXN` = '{$txn_db}')");
+if ($db->fetch_single($dp_check) > 0) {
+    $db->free_result($dp_check);
+    die('');
+}
+$db->free_result($dp_check);
+// check that receiver_email is your Primary PayPal email
+if ($receiver_email != $set['paypal']) {
+    die('');
+}
+// check that payment_currency is USD, the currency donator.php and willpotion.php charge in
+if ($payment_currency != 'USD') {
+    die('');
+}
+// parse for pack
+$packr = explode('|', $item_name);
+if (count($packr) < 4
+    || str_replace('www.', '', $packr[0])
+    != str_replace('www.', '', $_SERVER['HTTP_HOST'])) {
+    die('');
+}
+if ($packr[1] != 'DP') {
+    die('');
+}
+// pack => [price, money, crystals, IQ, donator days, type] (matches donator.php)
+$packs = [
+    1 => ['3.00', 5000, 50, 50, 30, 'standard'],
+    2 => ['3.00', 0, 100, 0, 30, 'crystals'],
+    3 => ['3.00', 0, 0, 120, 30, 'iq'],
+    4 => ['5.00', 15000, 75, 80, 55, 'fivedollars'],
+    5 => ['10.00', 35000, 160, 180, 115, 'tendollars'],
+];
+$pack = (int) $packr[2];
+if ((string) $pack !== $packr[2] || !isset($packs[$pack])) {
+    die('');
+}
+[$price, $money, $crystals, $iq, $d, $t] = $packs[$pack];
+if ($payment_amount != $price) {
+    die('');
+}
+// grab IDs
+$buyer = abs((int)$packr[3]);
+$for   = $buyer;
+
+// Record the transaction first, then credit it. The unique key on dpTXN lets only one
+// request record a txn, so a repeated or simultaneous notification credits nothing.
+// The tables ship as MyISAM, where the transaction has no effect; on InnoDB it makes
+// the record and the credit one unit.
+$recorded = false;
+$db->query('START TRANSACTION');
+try {
+    $db->query(
+        "INSERT IGNORE INTO `dps_accepted` (`dpBUYER`, `dpFOR`, `dpTYPE`, `dpTIME`, `dpTXN`)
+             VALUES({$buyer}, {$for}, '$t', " . time() . ", '$txn_db')");
+    if ($db->affected_rows() < 1) {
+        $db->query('ROLLBACK');
+        die('');
+    }
+    $recorded = true;
+    // all seems to be in order, credit it.
+    $db->query(
+        "UPDATE `users` AS `u`
+             LEFT JOIN `userstats` AS `us`
+             ON `u`.`userid` = `us`.`userid`
+             SET `u`.`money` = `u`.`money` + {$money},
+             `u`.`crystals` = `u`.`crystals` + {$crystals},
+             `us`.`IQ` = `us`.`IQ` + {$iq},
+             `u`.`donatordays` = `u`.`donatordays` + {$d}
+             WHERE `u`.`userid` = {$for}");
+    event_add($for,
+        "Your \${$payment_amount} Pack {$pack} Donator Pack has been successfully credited to you.");
+    $db->query('COMMIT');
+} catch (Throwable $e) {
+    $db->query('ROLLBACK');
+    // MyISAM ignores ROLLBACK: take back the record this request made, so PayPal's
+    // retry of the same notification can still credit it
+    if ($recorded) {
+        try {
+            $db->query("DELETE FROM `dps_accepted` WHERE `dpTXN` = '{$txn_db}'");
+        } catch (Throwable $ignored) {
         }
     }
-
-    fclose($fp);
+    error_log('IPN credit failed for txn ' . $txn_id . ': ' . $e->getMessage());
+    throw $e;
 }

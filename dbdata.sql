@@ -334,7 +334,8 @@ CREATE TABLE `dps_accepted` (
   `dpTYPE` varchar(255) NOT NULL default '',
   `dpTIME` int(11) NOT NULL default '0',
   `dpTXN` varchar(255) NOT NULL default '',
-  PRIMARY KEY  (`dpID`)
+  PRIMARY KEY  (`dpID`),
+  UNIQUE KEY `dpTXN` (`dpTXN`(64))
 ) ENGINE=MyISAM ;
 
 --
@@ -1051,6 +1052,9 @@ INSERT INTO `settings` VALUES (NULL, 'staff_pad', 'Here you can store notes for 
 INSERT INTO `settings` VALUES (NULL, 'willp_item', '0', 'int');
 INSERT INTO `settings` VALUES (NULL, 'jquery_location', 'js/jquery-1.7.1.min.js', 'string');
 INSERT INTO `settings` VALUES (NULL, 'use_timestamps_over_crons', '1', 'bool');
+INSERT INTO `settings` VALUES (NULL, 'login_max_ip', '30', 'int');
+INSERT INTO `settings` VALUES (NULL, 'login_max_account', '10', 'int');
+INSERT INTO `settings` VALUES (NULL, 'client_ip_header', '', 'string');
 
 
 -- --------------------------------------------------------
@@ -1303,7 +1307,8 @@ CREATE TABLE `willps_accepted` (
   `dpAMNT` varchar(255) NOT NULL default '',
   `dpTIME` int(11) NOT NULL default '0',
   `dpTXN` varchar(255) NOT NULL default '',
-  PRIMARY KEY  (`dpID`)
+  PRIMARY KEY  (`dpID`),
+  UNIQUE KEY `dpTXN` (`dpTXN`(64))
 ) ENGINE=MyISAM ;
 
 --
@@ -1353,6 +1358,23 @@ CREATE TABLE logs_cron_runtimes
 --
 -- Dumping data for table `logs_cron_runtimes`
 --
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `login_attempts`
+-- (failed log-ins, for the throttle in authenticate.php)
+--
+
+CREATE TABLE `login_attempts` (
+  `id` int(11) NOT NULL auto_increment,
+  `ip` varchar(45) NOT NULL default '',
+  `login_name` varchar(255) NOT NULL default '',
+  `attempt_time` int(11) NOT NULL default '0',
+  PRIMARY KEY  (`id`),
+  KEY `ip_time` (`ip`, `attempt_time`),
+  KEY `login_time` (`login_name`(191), `attempt_time`)
+) ENGINE=MyISAM ;
 
 -- --------------------------------------------------------
 
