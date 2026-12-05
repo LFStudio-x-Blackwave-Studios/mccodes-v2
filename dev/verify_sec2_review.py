@@ -26,7 +26,9 @@ A = Session(ENV["ADMIN_USER"], ENV["ADMIN_PASS"])
 P1 = make_player(A, "rvplay1", player_pw("rvplay1"), money=1000, crystals=10)
 P2 = make_player(A, "rvplay2", player_pw("rvplay2"), money=1000, crystals=10)
 P3 = make_player(A, "rvplay3", player_pw("rvplay3"), money=1000, crystals=10)
-for _u in (P1, P2, P3):
+P4 = make_player(A, "rvplay4", player_pw("rvplay4"), money=1000, crystals=10)
+P5 = make_player(A, "rvplay5", player_pw("rvplay5"), money=1000, crystals=10)
+for _u in (P1, P2, P3, P4, P5):
     sql(f"delete from users_roles where userid={_u}")
 S1 = Session("rvplay1", player_pw("rvplay1"))
 S3 = Session("rvplay3", player_pw("rvplay3"))
@@ -78,10 +80,25 @@ def fire(calls):
     return out
 
 
+def crons_not_due():
+    """v2.5 can run its crons from page loads, before the page reads the player, and they write to users. A cron due
+    during a lock step would make the request wait before it reads, so the step would pass whether the fix is in or
+    not. Mark them as just run for the step; the returned function puts the times back. (v2 has no cron_times.)"""
+    if one("select count(*) n from information_schema.tables where table_schema=database() "
+           "and table_name='cron_times'")["n"] == "0":
+        return lambda: None
+    saved = sql("select id, last_run from cron_times")
+    sql("update cron_times set last_run = NOW() + INTERVAL 1 DAY")
+
+    def put_back():
+        for r in saved:
+            sql(f"update cron_times set last_run='{r['last_run']}' where id={int(r['id'])}")
+    return put_back
+
+
 def under_lock(calls, then=""):
     """Start the requests while users is READ-locked, wait until each has read its page-start snapshot and is waiting
     to write, then unlock (running `then` first on the lock's connection). Returns their results."""
-    lock = TableLock("users")
     out, errs = [None] * len(calls), []
 
     def run(i, fn):
@@ -90,12 +107,17 @@ def under_lock(calls, then=""):
         except Exception as e:  # noqa: BLE001
             errs.append(e)
     ts = [threading.Thread(target=run, args=(i, fn)) for i, fn in enumerate(calls)]
+    put_back = crons_not_due()
     try:
-        [t.start() for t in ts]
-        lined_up = lock.wait_for(len(calls))
+        lock = TableLock("users")
+        try:
+            [t.start() for t in ts]
+            lined_up = lock.wait_for(len(calls))
+        finally:
+            lock.release(then)
+        [t.join() for t in ts]
     finally:
-        lock.release(then)
-    [t.join() for t in ts]
+        put_back()
     assert not errs, f"request errors: {errs[:2]}"
     assert lined_up, f"the {len(calls)} requests never waited on the lock"
     for r in out:
@@ -395,21 +417,26 @@ def _():
 @steps("R7: links opened from one page all work: jail bail and bust, events, mail, contacts, item use, polls")
 def _():
     out = []
-    free(P1, P2, P3)
-    # jail: bail one prisoner, then bust the other, from one load of the jail page. A bust can fail (the chance is
-    # never 100%), so it counts as played when the page says how it went.
-    setu("jail=30, level=1", P2)
-    setu("jail=30, level=1", P3)
+    free(P1, P2, P3, P4, P5)
+    # jail: bail two prisoners, then bust two others, all from one load of the jail page. A bust can fail (the
+    # chance is never 100%) and jail the buster, so the buster is let out again between the two, and a bust counts
+    # as played when the page says how it went.
+    for u in (P2, P3, P4, P5):
+        setu("jail=30, level=1", u)
     setu("money=100000", P1)
     st, b = S1.get("jail.php")
-    bail, bust = link(b, rf"jailbail\.php\?ID={P2}&"), link(b, rf"jailbust\.php\?ID={P3}&")
-    st, x = S1.get(bail); clean(x, "bail")
-    st, y = S1.get(bust); clean(y, "bust")
-    assert U("jail", P2) == "0", f"the bail link did nothing: {body(x, 160)}"
-    assert "You successfully busted" in y or "a guard spotted you" in y, \
-        f"the bust link, opened after the bail link from the same page, was not played: {body(y, 160)}"
+    bails = [link(b, rf"jailbail\.php\?ID={u}&") for u in (P2, P3)]
+    busts = [link(b, rf"jailbust\.php\?ID={u}&") for u in (P4, P5)]
+    for l in bails:
+        st, x = S1.get(l); clean(x, "bail")
+    assert (U("jail", P2), U("jail", P3)) == ("0", "0"), f"two bail links from one page: the second did nothing: {body(x, 160)}"
+    for i, l in enumerate(busts):
+        free(P1)
+        st, y = S1.get(l); clean(y, "bust")
+        assert "You successfully busted" in y or "a guard spotted you" in y, \
+            f"two bust links from one page: bust {i + 1} was not played: {body(y, 160)}"
     out.append("jail")
-    free(P1, P2, P3)
+    free(P1, P2, P3, P4, P5)
     # events
     for i in (1, 2):
         sql(f"insert into events (evUSER, evTIME, evREAD, evTEXT) values ({P1}, unix_timestamp(), 0, 'rv event {i}')")
@@ -598,13 +625,20 @@ def _():
     arm(P1, WEAPON)
     sql(f"update users set maxhp=100000, hp=100000, equip_primary=0, equip_secondary=0 where userid={P3}")
     try:
+        # a second session opens the fight page before the fight starts, as with two tabs or turns sent at once.
+        # (Any other page ends a fight for running away, so the second session must go straight to its turn.)
+        other = Session("rvplay1", player_pw("rvplay1"))
+        st, b = other.get(f"attack.php?ID={P3}")
+        later = link(b, r"attack\.php\?nextstep=")
         st, b = S1.get(f"attack.php?ID={P3}")
         st, b = S1.get(link(b, r"attack\.php\?nextstep="))
         clean(b, "first turn")
         assert U("attacking", P1) == str(P3), f"fight did not start: {body(b, 200)}"
-        other = Session("rvplay1", player_pw("rvplay1"))
-        for _ in range(3):
-            st, b = other.get(f"attack.php?ID={P3}")
+        # the fight is under way in the first session; the second plays a turn of it without the running totals
+        st, b = other.get(later)
+        clean(b, "turn from the second session")
+        assert "hit" in b or "missed" in b, f"the second session's turn was not played: {body(b, 200)}"
+        for _ in range(2):
             st, b = other.get(link(b, r"attack\.php\?nextstep="))
             clean(b, "turn from the second session")
     finally:
@@ -612,7 +646,7 @@ def _():
         free(P1, P3)
     new = attack_warnings()[w0:]
     assert not new, f"{len(new)} warnings: {new[0].strip()[:200]}"
-    return "three turns from a second session, no warnings"
+    return "three turns from a second session that opened the fight page before the fight began, no warnings"
 
 
 @steps("R11: the attack races and fights in the earlier checks left no attackdmg or attacklog warnings")
