@@ -3,7 +3,7 @@
 MCCodes v2 is a browser game engine in PHP, released as open source under the MIT licence. This repository is a maintained copy of the MIT release with full history, plus our fixes and a test harness.
 
 - Licence: MIT ([LICENSE](../LICENSE)), Copyright (c) 2024 Dave Macaulay & MCCodes.
-- Written by Dabomstew and ColdBlooded. Published at [`davemacaulay/mccodesv2`](https://github.com/davemacaulay/mccodesv2); our `main` matches it at `e911980`.
+- Written by Dabomstew and ColdBlooded. Published at [`davemacaulay/mccodesv2`](https://github.com/davemacaulay/mccodesv2); our history starts at that MIT release, tagged [`upstream-v2-mit`](https://github.com/LFStudio-x-Blackwave-Studios/mccodes-v2/tree/upstream-v2-mit) (`e911980`), and our fixes are separate commits on top.
 - Maintained by LF Studio × Blackwave Studios.
 
 > [!IMPORTANT]
@@ -50,7 +50,7 @@ cd mccodes-v2/dev
 
 ## Repository layout
 
-- Root: the game. `main` starts from the MIT release as published (`e911980`), and our changes are separate commits on top, so you can see exactly what changed.
+- Root: the game. `main` starts from the MIT release as published (tag `upstream-v2-mit`, `e911980`), and our changes are separate commits on top. [Compare with the original release](https://github.com/LFStudio-x-Blackwave-Studios/mccodes-v2/compare/upstream-v2-mit...main) to see exactly what changed.
 - `dev/`: the local Docker stack and the checks.
 - `docs/`: our notes.
 - `upgrade/`: SQL for existing games (see [SECURITY.md](SECURITY.md)).
