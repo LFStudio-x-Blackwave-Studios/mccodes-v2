@@ -334,13 +334,19 @@ def _():
     p = POLL()
     if not p or p["votes"] == "0":
         raise Skip("the first vote did not land (K17), so a second vote can't be tried")
-    # A vote needs the booth's token, which the booth only shows next to a poll you haven't voted in:
-    # open a second poll so a ballot (and its token) is on the page, then send it for the first poll.
-    sql(f"insert into polls (active, question, choice1, choice2) values ('1', 'Second ballot {RUN}', 'x', 'y')")
-    st, b = S2.get("polling.php")
-    f = next((f for f in parse_forms(b) if f["action"] == "polling.php"), None)
-    sql(f"delete from polls where question='Second ballot {RUN}'")
-    assert f, f"no ballot on the booth: {body(b)}"
+    # A vote needs its poll's ballot token, and the booth only shows a ballot for a poll you haven't voted in.
+    # Hide this player's vote for a moment to get this poll's ballot, put the vote back, then send the ballot:
+    # the booth must refuse it for the vote already recorded.
+    saved = one(f"select voted from users where userid={P2}")["voted"]
+    sql(f"update users set voted='' where userid={P2}")
+    try:
+        st, b = S2.get("polling.php")
+    finally:
+        sql("update users set voted='" + saved.replace("\\", "\\\\").replace("'", "''") + f"' where userid={P2}")
+    f = next((f for f in parse_forms(b) if f["action"] == "polling.php"
+              and any(x["name"] == "poll" and x["value"] == p["id"] for x in f["fields"])), None)
+    assert f, f"no ballot for the poll on the booth: {body(b)}"
+    assert one(f"select voted from users where userid={P2}")["voted"] == saved, "the vote record was not put back"
     st, b = post_form(S2, "polling.php", f, poll=p["id"], choice=1); clean(b, "second vote")
     p1 = POLL()
     assert "already voted" in b and p1["votes"] == p["votes"], f"{p} -> {p1}: {body(b)}"
