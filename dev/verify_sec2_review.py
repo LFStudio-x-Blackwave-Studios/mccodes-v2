@@ -2,7 +2,8 @@
 """Second-audit regression checks for the fixes made after the two reviews of the second audit's branch
 (docs/security-fixes/audit2-review.md): roulette, gang founding from jail, staff edit forms, the fallback site
 address, the site_url upgrade, the session's token store, one token per link, gang war declarations, the mail and
-notepad tokens, the lost-fight EXP, attack turns from a second session and votes in two polls at once.
+notepad tokens, the lost-fight EXP, attack turns from a second session, votes in two polls at once, the
+slots bet token and the login_attempts upgrade.
 
 Every probe is harmless and runs against the local disposable stack only: rows and accounts the steps make
 themselves, a made-up attribute name (mccprobe) where a browser would see an attribute, and host names under
@@ -675,6 +676,71 @@ def _():
     refused = [body(r[1], 80) for r in out if "already voted" in r[1]]
     assert votes == ["1", "1"] and not refused, f"votes {votes}; refused: {refused}"
     return "both votes counted"
+
+
+# ---------------------------------------------------------------- 13. slots token
+
+@steps("R13: a slots bet needs the bet form's token, and the play-again form carries one")
+def _():
+    free(P1)
+    setu("money=100, level=1", P1)
+    st, b = S1.get("slotsmachine.php?tresde=771")
+    f = next(f for f in parse_forms(b) if "slotsmachine.php" in f["action"])
+    data = {x["name"]: x["value"] for x in f["fields"] if x["name"] != "verf"}
+    st, b = S1.post(html.unescape(f["action"]), dict(data, bet=100))
+    clean(b, "slots without a token")
+    assert U("money", P1) == "100", f"bet without a token was played: money 100 -> {U('money', P1)}"
+    st, b = post_form(S1, "slotsmachine.php", form_on(S1, "slotsmachine.php?tresde=772", "slotsmachine.php"), bet=1)
+    clean(b, "slots with the form")
+    m = int(U("money", P1))
+    assert m in (99, 102, 113), f"the bet form did not play: money 100 -> {m}: {body(b, 200)}"
+    again = [f for f in parse_forms(b) if "slotsmachine.php" in f["action"]]
+    assert again and any(x["name"] == "verf" and x["value"] for x in again[0]["fields"]), \
+        "the play-again form has no token"
+    st, b = post_form(S1, "slotsmachine.php", again[0])
+    clean(b, "slots play again")
+    assert int(U("money", P1)) != m, f"the play-again form did not play: money stayed {m}: {body(b, 200)}"
+    return f"tokenless bet refused; the bet form and the play-again form both played (money 100 -> {U('money', P1)})"
+
+
+# ---------------------------------------------------------------- 14. upgrade/login_attempts.sql
+
+@steps("R14: upgrade/login_attempts.sql can run twice, and on a game without the table")
+def _():
+    names = re.findall(r"SELECT '(\w+)'", open(os.path.join(SITE, "upgrade", "login_attempts.sql"), encoding="utf-8").read())
+    if not names:
+        names = re.findall(r"\('(\w+)', '[^']*', '\w+'\)", open(os.path.join(SITE, "upgrade", "login_attempts.sql"),
+                                                              encoding="utf-8").read())
+    assert len(names) >= 2, f"settings rows not found in the file: {names}"
+    inlist = ", ".join(f"'{n}'" for n in names)
+    old = sql(f"select conf_name n, conf_value v, data_type t from settings where conf_name in ({inlist})")
+    assert len(old) == len(names), f"a fresh install has {len(old)} of {names}"
+
+    def counts():
+        return {n: int(one(f"select count(*) c from settings where conf_name='{n}'")["c"]) for n in names}
+    try:
+        run_upgrade_file("login_attempts")
+        run_upgrade_file("login_attempts")
+        on_fresh = counts()
+        sql(f"delete from settings where conf_name in ({inlist})")
+        sql("drop table if exists login_attempts")
+        run_upgrade_file("login_attempts")
+        run_upgrade_file("login_attempts")
+        on_old = counts()
+        table = one("select count(*) c from information_schema.tables where table_schema=database() "
+                    "and table_name='login_attempts'")["c"]
+    finally:
+        sql(f"delete from settings where conf_name in ({inlist})")
+        for r in old:
+            sql(f"insert into settings (conf_name, conf_value, data_type) values ('{r['n']}', '{r['v']}', '{r['t']}')")
+        sql("create table if not exists login_attempts (id int(11) NOT NULL AUTO_INCREMENT, ip varchar(45) NOT NULL "
+            "DEFAULT '', login_name varchar(255) NOT NULL DEFAULT '', attempt_time int(11) NOT NULL DEFAULT 0, "
+            "PRIMARY KEY (id), KEY ip_time (ip, attempt_time), KEY login_time (login_name(191), attempt_time)) "
+            "ENGINE=MyISAM")
+    want = {n: 1 for n in names}
+    assert on_fresh == want, f"run twice on a fresh install: {on_fresh}"
+    assert on_old == want and table == "1", f"run twice on a game without it: {on_old}, table {table}"
+    return f"one row each of {', '.join(names)} and one table, after two runs on a fresh install and on a game without them"
 
 
 steps.done()

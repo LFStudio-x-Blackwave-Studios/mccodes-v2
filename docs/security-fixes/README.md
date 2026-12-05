@@ -29,7 +29,7 @@ One limit stays, and we state it plainly rather than call it fixed: behind a pro
 1. Back up your database and game folder.
 2. Copy the new game files over yours, keeping your `config.php`.
 3. Run the files in `upgrade/` once against your game's database, in phpMyAdmin or with `mysql yourdb < upgrade/login_attempts.sql`:
-   - `login_attempts.sql` adds the log-in throttle table and its three settings.
+   - `login_attempts.sql` adds the log-in throttle table and its three settings. It is safe to run again.
    - `ipn_txn_unique.sql` adds a unique key on the PayPal transaction id. It fails if a table already holds the same transaction id twice; remove the extra row and run it again.
    - `orphan_staff_roles.sql` (second audit) removes staff role grants left behind by players who were deleted earlier. It is safe to run again.
    - `site_url.sql` (second audit) adds the site address setting. It is safe to run again. Set it in Staff, Basic Settings straight away, to the address players use, such as `https://example.com`. Until it is set, the game builds its links and PayPal addresses from the server's own name, which may not be the one players use.

@@ -36,6 +36,14 @@ $_SESSION['tresde'] = $_GET['tresde'];
 echo '<h3>Slots</h3>';
 if (isset($_POST['bet']) && is_numeric($_POST['bet']))
 {
+    // A bet is a form post, so it carries the form's token
+    if (!isset($_POST['verf']) || !is_string($_POST['verf'])
+            || !verify_csrf_code('slots', $_POST['verf']))
+    {
+        die(
+                "This bet has been blocked for your security.<br />
+		<a href='slotsmachine.php?tresde=$tresder'>&gt; Back</a>");
+    }
     $_POST['bet'] = abs((int) $_POST['bet']);
     if ($_POST['bet'] > $ir['money'])
     {
@@ -109,6 +117,7 @@ if (isset($_POST['bet']) && is_numeric($_POST['bet']))
     echo "<br />
     <form action='slotsmachine.php?tresde={$tresder}' method='post'>
     	<input type='hidden' name='bet' value='{$_POST['bet']}' />
+    	" . request_csrf_html('slots') . "
     	<input type='submit' value='Another time, same bet.' />
     </form>
 	&gt; <a href='slotsmachine.php?tresde=$tresder'>I'll continue, but I'm changing my bet.</a><br />
@@ -121,6 +130,7 @@ else
             . ".<br />
 	<form action='slotsmachine.php?tresde={$tresder}' method='POST'>
 		Bet: \$<input type='text' name='bet' value='5' /><br />
+		" . request_csrf_html('slots') . "
 		<input type='submit' value='Play!!' />
 	</form>";
 }
