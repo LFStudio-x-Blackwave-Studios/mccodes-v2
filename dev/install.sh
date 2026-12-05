@@ -8,6 +8,11 @@ B=${MCC_BASE:-http://127.0.0.1:${MCC_WEB_PORT:-4577}}
 . ./test-accounts.env
 O=$MCC_RUN_DIR/out
 mkdir -p "$O"
+# The web container can take a moment to answer after it starts: wait for it, so curl doesn't end the script silently
+for i in $(seq 1 60); do
+  [ "$(curl -s -o /dev/null -w '%{http_code}' "$B/" || true)" != 000 ] && break
+  sleep 1
+done
 J=$(mktemp -p "$O" cookies.XXXXXX)
 curl -s -c "$J" -b "$J" "$B/installer.php" > "$O/01-diagnostics.html"
 curl -s -c "$J" -b "$J" "$B/installer.php?code=config" > "$O/02-config.html"

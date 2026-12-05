@@ -60,6 +60,8 @@ After the review round, roulette's bet forms carried a single-use token but the 
 
 The file created the throttle table and added its settings with no check, so a second run stopped on "table already exists" or added the settings again. The table is now created only if it is missing, and each setting is added only if there is none, so the file is safe to run again, like `site_url.sql`.
 
+With 13 and 14 in, `dev/run_all.sh` passes 323 of 323 steps with no crawl problems on MySQL 8.0, MariaDB 10.11 and MariaDB 10.6, each loose and strict. One MariaDB 10.11 strict run in v2 stopped before the installer because the web container was not answering yet; it passed on a rerun, and `dev/install.sh` now waits for the web server before it starts.
+
 ## v2.5 only: the job edit forms
 
 In v2.5 the job and job rank edit forms passed the saved job rank and job, which come back from the database as text, to dropdown functions that only take a number, so both forms ended in a PHP error before they were shown. We found this while checking fix 3, and cast the values to numbers.

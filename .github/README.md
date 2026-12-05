@@ -17,7 +17,7 @@ The first verification pass ran on 2026-12-04 against the code exactly as publis
 |---|---|---|
 | MariaDB 10.5 and later | The installer fails | Installs and passes every check |
 | Strict SQL mode (MySQL 8 and MariaDB default) | Nobody can sign up | Works |
-| Automated checks (MySQL 8, non-strict) | 136 of 186 functional checks pass | 321 of 321, including a regression check per security fix |
+| Automated checks (MySQL 8, non-strict) | 136 of 186 functional checks pass | 323 of 323, including a regression check per security fix |
 | Coverage | No tests ship with it | Install, staff tools, a player's day, sign-up, PayPal (local stand-in), gangs, combat, battle tent, polls, two-player markets, both tick modes, page crawl |
 | Page crawl | Errors on 4 pages, plus forum topics with `[img]` or `[userbox]` | 0 errors, logged in and logged out |
 | Security | 10 findings from the v2.5 review apply, and a second audit found 25 | All fixed |
