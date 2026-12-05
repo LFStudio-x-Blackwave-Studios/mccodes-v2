@@ -237,7 +237,9 @@ def _():
 
 @steps("A3: nested BBCode in a signature can't add attributes either")
 def _():
-    sig = "SIGSTART " + NESTED[0] + " " + NESTED[4] + " SIGEND"
+    # three of the generated cases (an option tag inside another's option, an image tag inside one, and a quote in
+    # a plain tag's body) that the parser without the A3 fix turned into extra attributes; all fit in 250 characters
+    sig = "SIGSTART " + " ".join(NESTED[i] for i in (225, 267, 617)) + " SIGEND"
     assert len(sig) <= 250
     st, b = S.submit("preferences.php?action=forumchange", "forumchange2", forums_avatar="", forums_signature=sig)
     clean(b, "signature save")
