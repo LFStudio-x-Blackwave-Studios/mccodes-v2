@@ -54,7 +54,7 @@ These still acted on a plain link: jail bail and bust, opening a lucky box, mono
 
 ## Checking the fixes
 
-Each check in `dev/verify_sec2_economy.py` was first run against the code with its fix taken back out, one fix at a time, and every one failed there. The race checks send the same request from several logins of one player at once and look at the totals afterwards, and the ones that depend on timing repeat a few rounds so a lucky ordering can't hide the hole.
+We ran `dev/verify_sec2_economy.py` against the code with all of this group's fixes taken out, and 28 of its 30 steps failed. The other two are races (vault capacity upgrades and slot bets) that didn't land in that run; both failed in runs with only their own fix taken out. The race checks send the same request from several logins of one player at once and look at the totals afterwards, and the ones that depend on timing repeat a few rounds so a lucky ordering can't hide the hole.
 
 ## Upgrading
 

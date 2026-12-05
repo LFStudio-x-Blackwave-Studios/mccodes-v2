@@ -11,18 +11,18 @@ MCCodes v2 is a browser game engine in PHP, released as open source under the MI
 
 ## Status
 
-The first verification pass ran on 2026-12-04 against the code exactly as published, on PHP 8.3 with MySQL 8.0, MariaDB 10.11 and MariaDB 10.6. Since then we have fixed every bug it and the later checks found (K1 to K33 in [known-issues](../docs/known-issues.md)) and the ten findings of a security review that apply to v2 ([security-fixes](../docs/security-fixes/)). A second private audit later that month found 25 more in v2; all are fixed, and each has a check that failed without its fix ([verification-audit2](../docs/verification-audit2-2026-12-04.md)).
+The first verification pass ran on 2026-12-04 against the code exactly as published, on PHP 8.3 with MySQL 8.0, MariaDB 10.11 and MariaDB 10.6. Since then we have fixed every bug it and the later checks found (K1 to K33 in [known-issues](../docs/known-issues.md)) and the ten findings of a security review that apply to v2 ([security-fixes](../docs/security-fixes/)). A second private audit the same day found 25 more in v2, and two independent reviews of those fixes found a few more problems; all are fixed, and each has a check that failed without its fix ([verification-audit2](../docs/verification-audit2-2026-12-04.md)).
 
 | Area | As published | Now |
 |---|---|---|
 | MariaDB 10.5 and later | The installer fails | Installs and passes every check |
 | Strict SQL mode (MySQL 8 and MariaDB default) | Nobody can sign up | Works |
-| Automated checks (MySQL 8, non-strict) | 136 of 186 functional checks pass | 306 of 306, including a regression check per security fix |
+| Automated checks (MySQL 8, non-strict) | 136 of 186 functional checks pass | 321 of 321, including a regression check per security fix |
 | Coverage | No tests ship with it | Install, staff tools, a player's day, sign-up, PayPal (local stand-in), gangs, combat, battle tent, polls, two-player markets, both tick modes, page crawl |
 | Page crawl | Errors on 4 pages, plus forum topics with `[img]` or `[userbox]` | 0 errors, logged in and logged out |
 | Security | 10 findings from the v2.5 review apply, and a second audit found 25 | All fixed |
 
-Checked on MySQL 8.0 (strict and non-strict), MariaDB 10.11 (strict and non-strict) and MariaDB 10.6.
+Checked on MySQL 8.0 (strict and non-strict), MariaDB 10.11 (strict and non-strict) and MariaDB 10.6 (strict and non-strict).
 
 Not automated: solving the sign-up captcha, and a real PayPal payment.
 

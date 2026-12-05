@@ -2,7 +2,7 @@
 
 In December 2026 we had a private security review done of MCCodes v2.5, which is built on this code. Ten of its findings apply to MCCodes v2 as published, and all ten are fixed in this repository. Some could be reached by any logged-in player. The full review stays private for now. [docs/security-fixes/](../docs/security-fixes/) says what changed in each area, without exploit steps.
 
-Later in December 2026 a second private audit looked at v2 and v2.5 again. All 25 of its v2 findings are fixed here, along with a few smaller problems we found while fixing them. That audit also stays private for now.
+On 4 December 2026 a second private audit looked at v2 and v2.5 again, and two independent reviews then checked our fixes. All 25 of its v2 findings are fixed here, along with what the reviews found and a few smaller problems we found while fixing them. That audit also stays private for now.
 
 If you run a game on the original v2 release, update it:
 
