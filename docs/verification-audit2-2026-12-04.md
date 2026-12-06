@@ -47,7 +47,7 @@ The first full matrix on the final code failed once in each of two checks, on di
 
 ## The review round
 
-Two independent reviews of these fixes found more problems before they went to the main branch. [security-fixes/audit2-review.md](security-fixes/audit2-review.md) says what they were and what we changed. Each fix has a step in `dev/verify_sec2_review.py`, 15 steps in all, and we took each fix out on its own the same way as above:
+Two independent reviews of these fixes found more problems before they went to the main branch, plus two small follow-ups (13 and 14) merged straight after. [security-fixes/audit2-review.md](security-fixes/audit2-review.md) says what they were and what we changed. Each fix has a step in `dev/verify_sec2_review.py`, 17 steps in all, and we took each fix out on its own the same way as above:
 
 | Fix taken out | What failed |
 |---|---|
@@ -63,8 +63,10 @@ Two independent reviews of these fixes found more problems before they went to t
 | 10. Lost fight EXP | The EXP step: 497 at the end instead of 1497 |
 | 11. Fight totals | Both fight steps: a PHP warning on the second session's turn |
 | 12. Polls | The polls step: the second poll's vote was refused |
+| 13. Slots bets | The slots step (R13): a bet without a token was played |
+| 14. `upgrade/login_attempts.sql` | The login_attempts upgrade step (R14): failed when run twice |
 
-Every run failed only its own steps, and with every fix in, 15 of 15 pass. Two of the checks passed with their fix out the first time, and we changed them before these runs; audit2-review.md says how.
+Every run failed only its own steps, and with every fix in, 17 of 17 pass. Two of the checks passed with their fix out the first time, and we changed them before these runs; audit2-review.md says how.
 
 We also ran the checks we strengthened against the code with their original fix taken out:
 
@@ -77,15 +79,13 @@ We also ran the checks we strengthened against the code with their original fix 
 
 ## Final pass
 
-`MCC_PAYPAL_MOCK=1 ./run_all.sh` at the final commit:
+`MCC_PAYPAL_MOCK=1 ./run_all.sh` after the review round (before follow-up steps R13 and R14):
 
 ```
 TOTAL        321 steps: 321 pass, 0 fail, 0 expected-fail, 0 unexpectedly pass, 0 skip
 ```
 
-with 0 problems in the crawl (548 requests logged in, 97 logged out).
-
-`MCC_PAYPAL_MOCK=1 ./matrix.sh`, all six combinations:
+with 0 problems in the crawl (548 requests logged in, 97 logged out), and across all six combinations of `MCC_PAYPAL_MOCK=1 ./matrix.sh`:
 
 | Database | TOTAL | Crawl problems |
 |---|---|---|
@@ -95,5 +95,7 @@ with 0 problems in the crawl (548 requests logged in, 97 logged out).
 | MariaDB 10.11, strict | 321 of 321 pass | 0 of 545 logged in, 0 of 97 logged out |
 | MariaDB 10.6, loose | 321 of 321 pass | 0 of 546 logged in, 0 of 97 logged out |
 | MariaDB 10.6, strict | 321 of 321 pass | 0 of 546 logged in, 0 of 97 logged out |
+
+With follow-up fixes 13 and 14 (steps R13 and R14 in `dev/verify_sec2_review.py`), `run_all.sh` passes **323 of 323** steps with 0 crawl problems across all six combinations (MySQL 8.0, MariaDB 10.11 and MariaDB 10.6, loose and strict).
 
 Not automated, as before: solving the sign-up captcha, and a real PayPal payment.

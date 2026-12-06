@@ -18,7 +18,7 @@ The same day, 4 December, we had a second private audit done of v2 (ids A1 to A2
 - [audit2-economy.md](audit2-economy.md): races on money, crystals and items, tokens on player links, fights, gang vice-presidents, the slot machine's odds and the jail and hospital gate.
 - [audit2-staff.md](audit2-staff.md): the crime formula, the administrator guard, staff SQL injection and form escaping, the log-in throttle, Basic Settings and deleted players' staff roles.
 - [audit2-leftovers.md](audit2-leftovers.md): problems the fix groups noticed on the way, such as the cron failure log and absolute links that followed the Host header.
-- [audit2-review.md](audit2-review.md): what the two reviews found: roulette bets, gangs founded from jail, staff edit forms, the fallback site address, the upgrade file, the session's tokens, one token per link, duplicate gang wars, mail and notepad tokens, EXP after a lost fight, and votes in two polls at once.
+- [audit2-review.md](audit2-review.md): what the two reviews found: roulette and slots bets, gangs founded from jail, staff edit forms, the fallback site address, the upgrade files, the session's tokens, one token per link, duplicate gang wars, mail and notepad tokens, EXP after a lost fight, and votes in two polls at once.
 
 Their checks are in `dev/verify_sec2_forum.py`, `dev/verify_sec2_economy.py`, `dev/verify_sec2_staff.py`, `dev/verify_sec2_leftovers.py` and `dev/verify_sec2_review.py`. [verification-audit2-2026-12-04.md](../verification-audit2-2026-12-04.md) has the fail-first results.
 
